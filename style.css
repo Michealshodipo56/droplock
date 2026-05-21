@@ -2649,7 +2649,7 @@ body.light-mode .enc-action-btn:disabled {
 .radar-search-panel {
   position: absolute;
   left: 50%;
-  top: -92px;
+  top: 1px;
   transform: translateX(-50%);
   width: min(92vw, 460px);
   z-index: 30;
@@ -2918,39 +2918,41 @@ body.light-mode .enc-action-btn:disabled {
 
 /* Mobile adjustments for scan overlay */
 @media (max-width: 600px) {
+
+  /* Let the overlay flex-column properly center the content */
+  .scan-overlay {
+    align-items: center;
+    justify-content: center;
+    overflow-y: auto;
+    padding: 16px;
+  }
+
   .scan-overlay-content {
-    width: 92vmin;
-    min-height: 92vmin;
+    width: 100%;
+    min-height: unset;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
   }
 
+  /* Switch search panel from absolute to in-flow so it stacks above radar */
   .radar-search-panel {
-    top: -118px;
-    width: min(92vw, 360px);
-  }
-
-  .radar-search-row {
-    gap: 8px;
-  }
-
-  .radar-search-input,
-  .radar-search-btn {
-    height: 40px;
-    font-size: 0.62rem;
-  }
-
-  .radar-search-btn {
-    padding: 0 10px;
-  }
-
-  .radar-search-results {
-    max-height: 150px;
+    position: relative;
+    top: auto;
+    left: auto;
+    transform: none;
+    width: 100%;
+    margin-bottom: 0;
   }
 
   .scan-radar,
   .scan-found-panel {
-    width: 92vmin;
+    width: min(90vw, 340px);
+    height: min(90vw, 340px);
   }
-  
+
   .scan-cancel-btn {
     width: 64px;
     height: 64px;

@@ -886,6 +886,61 @@ async function postJSON(path, payload, options = {}) {
   return res;
 }
 
+function postFormDataWithUploadProgress(path, formData, options = {}) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+
+    xhr.open('POST', apiUrl(path), true);
+
+    if (typeof options.onUploadProgress === 'function') {
+      xhr.upload.onprogress = (event) => {
+        options.onUploadProgress(event);
+      };
+    }
+
+    const abortRequest = () => {
+      xhr.abort();
+    };
+
+    if (options.signal) {
+      if (options.signal.aborted) {
+        reject(new DOMException('Upload aborted', 'AbortError'));
+        return;
+      }
+      options.signal.addEventListener('abort', abortRequest, { once: true });
+    }
+
+    const cleanup = () => {
+      if (options.signal) {
+        options.signal.removeEventListener('abort', abortRequest);
+      }
+    };
+
+    xhr.onload = () => {
+      cleanup();
+      resolve({
+        ok: xhr.status >= 200 && xhr.status < 300,
+        status: xhr.status,
+        text: () => Promise.resolve(xhr.responseText),
+        json: () => Promise.resolve(JSON.parse(xhr.responseText))
+      });
+    };
+
+    xhr.onerror = () => {
+      cleanup();
+      reject(new Error('Network request failed'));
+    };
+
+    xhr.onabort = () => {
+      cleanup();
+      const error = new DOMException('Upload aborted', 'AbortError');
+      reject(error);
+    };
+
+    xhr.send(formData);
+  });
+}
+
 const mySessionId = getOrCreateSessionId();
 
 const tourSteps = [
@@ -1559,38 +1614,20 @@ function resetSelectedDevice() {
     updateStepIndicator();
 }
 
-function simulateUploadProgress(files) {
+function showFilesStaged(files) {
     if (!uploadProgressWrap || !uploadProgressBar || !uploadProgressText) {
       return Promise.resolve();
     }
 
     uploadProgressWrap.classList.remove('is-hidden');
-    uploadProgressBar.style.width = '0%';
-    uploadProgressText.innerText = 'PREPARING_FILES... 0%';
-
-    const totalSize = files.reduce((sum, file) => sum + file.size, 0);
-    const sizeInMb = Math.max(1, Math.round(totalSize / (1024 * 1024)));
-    const durationMs = Math.min(3800, Math.max(1000, 800 + files.length * 350 + sizeInMb * 4));
-    const tickMs = 70;
-    const totalTicks = Math.ceil(durationMs / tickMs);
-    let tick = 0;
+    uploadProgressBar.style.width = '100%';
+    uploadProgressText.innerText = `${files.length} FILE${files.length > 1 ? 'S' : ''} STAGED`;
 
     return new Promise(resolve => {
-      const timer = setInterval(() => {
-        tick++;
-        const progress = Math.min(100, Math.round((tick / totalTicks) * 100));
-        uploadProgressBar.style.width = `${progress}%`;
-        uploadProgressText.innerText = `UPLOADING_FILES... ${progress}%`;
-
-        if (progress >= 100) {
-          clearInterval(timer);
-          uploadProgressText.innerText = `UPLOAD_COMPLETE // ${files.length} FILE${files.length > 1 ? 'S' : ''} STAGED`;
-          setTimeout(() => {
-            uploadProgressWrap.classList.add('is-hidden');
-            resolve();
-          }, 350);
-        }
-      }, tickMs);
+      setTimeout(() => {
+        uploadProgressWrap.classList.add('is-hidden');
+        resolve();
+      }, 350);
     });
 }
 
@@ -1598,7 +1635,7 @@ async function processFiles(files) {
     if (!files || files.length === 0) return;
 
     const incomingFiles = Array.from(files);
-    await simulateUploadProgress(incomingFiles);
+    await showFilesStaged(incomingFiles);
 
     // Add to state safely converting FileList to Array
     stagedFiles = [...stagedFiles, ...incomingFiles];
@@ -1752,15 +1789,9 @@ async function startTransfer(filesToTransfer = null) {
 
   const totalBytes = targetFiles.reduce((sum, file) => sum + file.size, 0);
   const totalLabel = formatBytes(totalBytes);
-  transferProgressText.innerText = `TRANSFER_TO_${selectedDevice.deviceName}... 5%`;
-  transferPercent = 5;
+  transferProgressText.innerText = `TRANSFER_TO_${selectedDevice.deviceName}... 0% // ${totalLabel}`;
+  transferPercent = 0;
   transferProgressBar.style.width = `${transferPercent}%`;
-
-  transferTimer = setInterval(() => {
-    transferPercent = Math.min(90, transferPercent + Math.max(2, Math.round(Math.random() * 8)));
-    transferProgressBar.style.width = `${transferPercent}%`;
-    transferProgressText.innerText = `TRANSFER_TO_${selectedDevice.deviceName}... ${transferPercent}% // ${totalLabel}`;
-  }, 170);
 
   try {
     const formData = new FormData();
@@ -1770,10 +1801,19 @@ async function startTransfer(filesToTransfer = null) {
     formData.append('targetName', selectedDevice.deviceName);
     targetFiles.forEach(file => formData.append('files', file));
 
-    const res = await fetch(apiUrl('/api/transfers'), {
-      method: 'POST',
-      body: formData,
-      signal: transferAbortController.signal
+    const res = await postFormDataWithUploadProgress('/api/transfers', formData, {
+      signal: transferAbortController.signal,
+      onUploadProgress: (event) => {
+        if (event.lengthComputable) {
+          transferPercent = Math.min(100, Math.round((event.loaded / event.total) * 100));
+          transferProgressBar.style.width = `${transferPercent}%`;
+          const status = transferPercent >= 100 ? 'FINALIZING_TRANSFER' : `TRANSFER_TO_${selectedDevice.deviceName}`;
+          transferProgressText.innerText = `${status}... ${transferPercent}% // ${totalLabel}`;
+          return;
+        }
+
+        transferProgressText.innerText = `TRANSFER_TO_${selectedDevice.deviceName}... ${formatBytes(event.loaded)} SENT // ${totalLabel}`;
+      }
     });
 
     if (!res.ok) {
@@ -1784,10 +1824,6 @@ async function startTransfer(filesToTransfer = null) {
       throw new Error(`Transfer failed (${res.status})`);
     }
 
-    if (transferTimer) {
-      clearInterval(transferTimer);
-      transferTimer = null;
-    }
     transferPercent = 100;
     transferProgressBar.style.width = '100%';
     transferProgressText.innerText = `TRANSFER_TO_${selectedDevice.deviceName}... 100% // ${totalLabel}`;
@@ -1801,10 +1837,6 @@ async function startTransfer(filesToTransfer = null) {
     transferComplete = true;
     updateStepIndicator();
   } catch (err) {
-    if (transferTimer) {
-      clearInterval(transferTimer);
-      transferTimer = null;
-    }
     transferProgressText.innerText = err.name === 'AbortError' ? 'TRANSFER_STOPPED' : `TRANSFER_FAILED // ${err.message}`;
     transferStartBtn.disabled = false;
     transferStartBtn.innerText = targetFiles.length > 1 ? 'TRANSFER_ALL' : 'TRANSFER';
