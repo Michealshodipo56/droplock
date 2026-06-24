@@ -4,1209 +4,927 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Access your DropLock locker to store private notes, manage files, and keep sensitive data inside a secure session.">
-  <title>DropLock - Secure Vault Session</title>
+  <title>DropLock - Secure Vault</title>
   <link rel="icon" type="image/x-icon" href="images/favicon.ico">
   <link rel="icon" type="image/png" href="images/droplock-icon.png">
   <link rel="stylesheet" href="style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <script>
-    (function () {
-      const qp = new URLSearchParams(window.location.search);
-      const override = (qp.get('api') || localStorage.getItem('droplock.apiBaseUrl') || '').trim();
-      if (override) {
-        window.__DROPLOCK_API_BASE_URL = override;
-        return;
-      }
-      // Default backend (override with ?api=... or localStorage key droplock.apiBaseUrl)
-      window.__DROPLOCK_API_BASE_URL = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-        ? 'http://localhost:8080'
-        : 'https://droplock-backend-vesm.onrender.com';
-    })();
-  </script>
+  <script src="config.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.2.7/purify.min.js" integrity="sha512-78KH17QLT5e55GJqP76vutp1D2iAoy06WcYBXB6iBCsmO6wWzx0Qdg8EDpm8mKXv68BcvHOyeeP4wxAL==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 </head>
-<body class="locker-body">
-  <div class="layout-wrapper locker-layout-wrapper">
-    <!-- Header -->
-    <header class="top-nav">
-      <div class="logo">
-        <a href="index.html" style="display: flex; align-items: center; text-decoration: none;">
-          <img src="images/DropLock_logo-.webp" alt="DROPLOCK" class="logo-img">
-        </a>
-      </div>
-     
-      <div class="nav-icons" style="gap: 20px; align-items: center;">
-        <button id="save-locker-btn" class="locker-header-badge" style="cursor:pointer; border:none;">
-          <i class="fas fa-save"></i>
-          <span>SAVE</span>
+<body class="lk-body lk-locker-page">
+
+  <!-- ── Header ──────────────────────────────────────────── -->
+  <header class="lk-header">
+    <a href="index.html" class="lk-logo">DropLock</a>
+    <nav class="lk-nav">
+      <a href="index.html" class="lk-nav-item">Entry</a>
+      <a href="locker.html" class="lk-nav-item lk-nav-active">Locker</a>
+      <a href="transfer.html" class="lk-nav-item">Transfer</a>
+    </nav>
+    <div class="lk-header-right">
+      <!-- Settings dropdown -->
+      <div class="lk-settings-wrap">
+        <button class="lk-icon-btn" id="lk-settings-btn" title="Settings">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
-        <button id="reload-locker-btn" class="locker-header-badge" style="cursor:pointer; border:none;">
-          <i class="fas fa-sync-alt"></i>
-          <span>RELOAD</span>
-        </button>
-        
-        <a href="index.html" class="logout-link" title="Terminate Session">
-          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
-        </a>
+        <div class="lk-settings-dropdown" id="lk-settings-dropdown">
+          <button class="lk-settings-item" id="lk-secure-account-btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            Secure Account
+          </button>
+          <button class="lk-settings-item" id="lk-change-password-btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            Change Password
+          </button>
+          <button class="lk-settings-item lk-settings-danger" id="lk-delete-account-btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+            Delete Locker
+          </button>
+          <div class="lk-settings-divider"></div>
+          <button class="lk-settings-item" id="lk-theme-btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2m-4.22-7.78-1.42 1.42M5.64 18.36l-1.42 1.42"/></svg>
+            Toggle Theme
+          </button>
+          <a href="index.html" class="lk-settings-item">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            Exit Locker
+          </a>
+        </div>
       </div>
-    </header>
+    </div>
+  </header>
 
-    <div class="locker-container">
-      <!-- Sidebar -->
-      <aside class="transfer-sidebar locker-sidebar">
-        <div class="sidebar-header" style="border-bottom: none; padding-bottom: 0px;">
-          <h2 id="vault-id-display" class="sidebar-title">NAME</h2>
+  <!-- ── Main ─────────────────────────────────────────────── -->
+  <main class="lk-main">
+    <div class="lk-shell">
+
+      <!-- Title row -->
+      <div class="lk-title-row">
+        <div class="lk-title-info">
+          <h1 class="lk-vault-title">
+            <span id="lk-vault-name">VAULT</span>
+            <span class="lk-shield-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </span>
+          </h1>
+          <p class="lk-sync-status"><span class="lk-sync-dot"></span> <span id="lk-sync-label">Loading…</span></p>
         </div>
-
-        <div class="locker-sidebar-nav-row">
-          <nav class="protocol-nav">
-            <a href="#" class="protocol-item active">
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
-              NOTES
-            </a>
-            <a href="#" class="protocol-item">
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
-              FILES
-            </a>
-            <a href="#" class="protocol-item settings-nav-item">
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="2" y1="14" x2="6" y2="14"></line><line x1="10" y1="8" x2="14" y2="8"></line><line x1="18" y1="16" x2="22" y2="16"></line></svg>
-              SETTINGS
-              <i class="fas fa-chevron-down dropdown-icon" style="margin-left: auto; font-size: 0.8rem; transition: transform 0.2s;"></i>
-            </a>
-            <div class="settings-dropdown" style="display: none; flex-direction: column; padding: 4px 0; background: rgba(0, 0, 0, 0.15);">
-              <a href="#" class="dropdown-item"><i class="fas fa-shield-halved icon-fixed"></i> SECURE ACCOUNT</a>
-              <a href="#" class="dropdown-item"><i class="fas fa-key icon-fixed"></i> CHANGE PASSWORD</a>
-              <a href="#" class="dropdown-item" style="color: #ff4a4a;"><i class="fas fa-trash-alt icon-fixed"></i> DELETE ACCOUNT</a>
-            </div>
-          </nav>
-
-          <!-- Theme Toggle at bottom of sidebar -->
-          <div class="locker-theme-toggle-wrap" style="margin-top: auto; padding: 16px 24px; border-top: 1px solid var(--border-color);">
-            <button id="theme-toggle" class="locker-theme-toggle" style="display: flex; align-items: center; gap: 10px; background: transparent; border: none; cursor: pointer; color: var(--text-dim); font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 1px; width: 100%; padding: 8px 0; transition: color 0.2s;" title="Toggle Theme">
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 18v-5.25m0 0a6.01 6.01 0 001.5-.189m-1.5.189a6.01 6.01 0 01-1.5-.189m3.75 7.478a12.06 12.06 0 01-4.5 0m3.75 2.383a14.406 14.406 0 01-3 0M14.25 18v-.192c0-.983.658-1.82 1.508-2.316a7.5 7.5 0 10-7.516 0c.85.496 1.508 1.333 1.508 2.316V18"></path></svg>
-              <span class="locker-theme-toggle-label">TOGGLE THEME</span>
-            </button>
-          </div>
-        </div>
-
-
-      </aside>
-
-      <!-- Main Editor Area -->
-      <main class="locker-main-content">
-        <div id="notes-view-header" class="locker-main-header">
-          <div class="browser-tabs-wrapper">
-            <div id="notes-tabs" class="browser-tabs">
-            </div>
-            <button id="add-note-btn" class="browser-add-btn">
-              <i class="fas fa-plus"></i>
-            </button>
-          </div>
-        </div>
-
-        <div id="notes-view-editor" class="locker-editor-wrapper">
-          <div class="editor-label">
-            <div class="editor-toolbar">
-              <button class="toolbar-btn" title="Bold"><i class="fas fa-bold"></i></button>
-              <button class="toolbar-btn" title="Italic"><i class="fas fa-italic"></i></button>
-              <button class="toolbar-btn" title="Bullet List"><i class="fas fa-list-ul"></i></button>
-              <button class="toolbar-btn" title="Heading"><i class="fas fa-heading"></i></button>
-            </div>
-          </div>
-          <textarea class="secure-textarea" placeholder="# Start writing..."></textarea>
-        </div>
-
-        <!-- Secure Account View (hidden by default) -->
-        <div id="secure-account-view" class="secure-account-view" style="display: none;">
-          <div class="secure-account-icon">
-            <i class="fas fa-shield-halved"></i>
-          </div>
-          <h2 class="secure-account-title">SECURE_ACCOUNT</h2>
-          <p class="secure-account-desc">
-            Link a recovery email to your locker. If you ever forget your password,
-            a verification code will be sent to this email so you can reset it.
-          </p>
-
-          <div class="secure-account-card">
-            <div class="secure-card-header">
-              <i class="fas fa-envelope"></i>
-              <span>RECOVERY EMAIL</span>
-            </div>
-            <div id="secure-current-email" class="secure-current-email">
-              <span class="secure-email-label">CURRENT:</span>
-              <span id="secure-email-value" class="secure-email-address">NOT SET</span>
-            </div>
-            <div class="input-group" style="margin-bottom: 20px;">
-              <label class="input-label" style="background: #0d0d0d;">GMAIL ADDRESS</label>
-              <input type="email" id="secure-email-input" class="terminal-input" placeholder="YOUR_EMAIL@GMAIL.COM">
-            </div>
-            <div class="secure-account-actions">
-              <button id="save-email-btn" class="secure-save-btn">
-                <i class="fas fa-check"></i> SAVE EMAIL
-              </button>
-            </div>
-            <div id="secure-email-status" class="secure-email-status"></div>
-          </div>
-
-          <button id="back-to-notes-btn" class="secure-back-btn">
-            <i class="fas fa-arrow-left"></i> BACK TO NOTES
+        <div class="lk-title-actions">
+          <button class="lk-upgrade-btn" id="lk-upgrade-btn" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+            Upgrade
+          </button>
+          <button class="lk-force-sync-btn" id="lk-force-sync-btn" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8m0-5v5h-5"/></svg>
+            Reload
           </button>
         </div>
-      </main>
+      </div>
 
-      <!-- Assets Sidebar -->
-      <aside class="locker-right-column">
-        <!-- Normal file upload view -->
-        <div id="right-col-files">
-          <div class="column-title">UPLOAD-YOUR-FILES</div>
-          
-          <div class="asset-list">
+      <!-- Two-panel workspace -->
+      <div class="lk-workspace">
+
+        <!-- ── Left: Note Vault ────────────────────────────── -->
+        <div class="lk-panel" id="lk-notes-panel">
+          <div class="lk-panel-header">
+            <div class="lk-panel-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
+              Note Vault
+            </div>
+            <button class="lk-add-btn" id="add-note-btn" title="New note">+</button>
           </div>
 
-          <div class="asset-dropzone">
-            <div class="dropzone-icon">
-              <i class="fas fa-cloud-arrow-up fa-2xl"></i>
+          <div class="lk-panel-body lk-notes-panel-body">
+            <div class="lk-notes-list" id="lk-notes-list">
+              <!-- Rendered by JS -->
             </div>
-            <div class="dropzone-text">DRAG & DROP FILES HERE</div>
-            <div class="dropzone-sub" style="margin-bottom: 20px;">MAXIMUM FILE SIZE: 2GB</div>
-            <button class="import-file-btn">IMPORT FILES</button>
+
+            <button type="button" class="lk-secure-nudge" id="lk-secure-nudge" hidden aria-label="Add verification email to secure your account">
+              <span class="lk-secure-nudge-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              </span>
+              <span class="lk-secure-nudge-body">
+                <span class="lk-secure-nudge-title">Secure your locker</span>
+                <span class="lk-secure-nudge-desc">Add a verification email to recover your account.</span>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- ── Right: File Vault ───────────────────────────── -->
+        <div class="lk-panel" id="lk-files-panel">
+          <div class="lk-panel-header">
+            <div class="lk-panel-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+              File Vault
+            </div>
+            <button class="lk-delete-all-btn" id="lk-delete-all-files-btn" title="Delete all files" hidden>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+              Delete All
+            </button>
+          </div>
+
+          <div class="lk-panel-body lk-files-panel-body">
+            <div class="lk-dropzone" id="lk-dropzone">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M12 12v9"/><path d="m8 16 4-4 4 4"/></svg>
+              <p class="lk-dropzone-title">Drag and drop files here</p>
+              <p class="lk-dropzone-sub">or click to browse local storage</p>
+            </div>
+
+            <div class="lk-file-list" id="lk-file-list">
+              <!-- Rendered by JS -->
+            </div>
           </div>
         </div>
 
-        <!-- Security info view (shown during secure account) -->
-        <div id="right-col-security" class="right-col-security" style="display: none;">
-          <div class="column-title">SECURITY_INFO</div>
-          <div class="security-tips">
-            <div class="security-tip-item">
-              <div class="tip-icon"><i class="fas fa-lock"></i></div>
-              <div class="tip-text">
-                <strong>ENCRYPTED STORAGE</strong>
-                <p>Your email is stored securely on the server and is never exposed publicly.</p>
-              </div>
-            </div>
-            <div class="security-tip-item">
-              <div class="tip-icon"><i class="fas fa-key"></i></div>
-              <div class="tip-text">
-                <strong>PASSWORD RESET</strong>
-                <p>A 6-digit verification code will be sent to your email when you request a recovery.</p>
-              </div>
-            </div>
-            <div class="security-tip-item">
-              <div class="tip-icon"><i class="fas fa-clock"></i></div>
-              <div class="tip-text">
-                <strong>CODE EXPIRY</strong>
-                <p>Recovery codes expire after 5 minutes for maximum security.</p>
-              </div>
-            </div>
-            <div class="security-tip-item">
-              <div class="tip-icon"><i class="fas fa-user-shield"></i></div>
-              <div class="tip-text">
-                <strong>IDENTITY CHECK</strong>
-                <p>During recovery, you must provide the exact email registered to this locker.</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </aside>
+      </div>
     </div>
+  </main>
 
-    <!-- Footer -->
-    <footer class="bottom-footer">
-      <div class="footer-left"><span class="copyright-icon">©</span> 2026 DROPLOCK. ANONYMOUS_PRECISION.</div>
-      <div class="footer-right">
-         <a href="about.html" class="footer-link">ABOUT</a>
-        <a href="manifesto.html" class="footer-link">PRIVACY</a>
-      </div>
-    </footer>
-  </div>
+  <!-- ── Footer ───────────────────────────────────────────── -->
+  <footer class="lk-footer">
+    <span class="lk-footer-logo">DropLock</span>
+    <nav class="lk-footer-nav">
+      <a href="privacy.html">Privacy</a>
+      <a href="about.html">About</a>
+    </nav>
+    <span class="lk-footer-copy">© 2026 DropLock Protocol. v2.4.0-secure</span>
+  </footer>
 
-  <!-- Delete Locker Confirmation Modal -->
-  <div id="delete-locker-modal" style="display:none; position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,0.75); backdrop-filter:blur(4px); align-items:center; justify-content:center;">
-    <div style="background:#0d0d0d; border:1px solid rgba(255,70,70,0.4); border-radius:8px; padding:36px 32px; max-width:420px; width:90%; font-family:var(--font-mono); text-align:center;">
-      <div style="font-size:2rem; color:#ff4a4a; margin-bottom:16px;"><i class="fas fa-skull-crossbones"></i></div>
-      <h2 style="color:#fff; font-size:1rem; letter-spacing:2px; margin-bottom:12px;">DELETE LOCKER</h2>
-      <p style="color:#aaa; font-size:0.75rem; line-height:1.7; margin-bottom:24px;">This action is <strong style="color:#ff4a4a;">permanent and irreversible</strong>.<br>All notes and files will be erased from the server.</p>
-      <p style="color:#aaa; font-size:0.7rem; margin-bottom:10px;">Type <strong style="color:#fff;" id="delete-confirm-label"></strong> to confirm:</p>
-      <input id="delete-confirm-input" type="text" placeholder="locker name" autocomplete="off"
-        style="width:100%; padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,70,70,0.3); border-radius:4px; color:#fff; font-family:var(--font-mono); font-size:0.8rem; outline:none; margin-bottom:20px; box-sizing:border-box;">
-      <div style="display:flex; gap:12px; justify-content:center;">
-        <button id="delete-modal-cancel" style="flex:1; padding:10px; background:transparent; border:1px solid rgba(255,255,255,0.15); border-radius:4px; color:#aaa; font-family:var(--font-mono); font-size:0.75rem; letter-spacing:1px; cursor:pointer;">CANCEL</button>
-        <button id="delete-modal-confirm" style="flex:1; padding:10px; background:rgba(255,70,70,0.15); border:1px solid rgba(255,70,70,0.5); border-radius:4px; color:#ff4a4a; font-family:var(--font-mono); font-size:0.75rem; letter-spacing:1px; cursor:pointer;">DELETE</button>
+  <!-- ── Delete Locker Modal ───────────────────────────────── -->
+  <div class="lk-modal-overlay" id="delete-locker-modal" style="display:none;">
+    <div class="lk-modal">
+      <div class="lk-modal-icon lk-modal-icon-danger">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
       </div>
-      <p id="delete-modal-error" style="color:#ff4a4a; font-size:0.68rem; margin-top:14px; min-height:1em;"></p>
+      <h2 class="lk-modal-title">Delete Locker</h2>
+      <p class="lk-modal-desc">This is <strong>permanent and irreversible</strong>. All notes and files will be erased.</p>
+      <p class="lk-modal-label">Type <strong id="delete-confirm-label"></strong> to confirm:</p>
+      <input id="delete-confirm-input" type="text" class="lk-modal-input" placeholder="locker name" autocomplete="off">
+      <div class="lk-modal-actions">
+        <button class="lk-btn-secondary" id="delete-modal-cancel">Cancel</button>
+        <button class="lk-btn-danger" id="delete-modal-confirm">Delete</button>
+      </div>
+      <p id="delete-modal-error" class="lk-modal-error"></p>
     </div>
   </div>
 
-  <!-- Change Password Modal -->
-  <div id="change-password-modal" style="display:none; position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,0.75); backdrop-filter:blur(4px); align-items:center; justify-content:center;">
-    <div style="background:#0d0d0d; border:1px solid rgba(0,229,255,0.25); border-radius:8px; padding:36px 32px; max-width:420px; width:90%; font-family:var(--font-mono); text-align:center;">
-      <div style="font-size:2rem; color:var(--cyan); margin-bottom:16px;"><i class="fas fa-key"></i></div>
-      <h2 style="color:#fff; font-size:1rem; letter-spacing:2px; margin-bottom:24px;">CHANGE PASSWORD</h2>
-      <input id="cp-old-password" type="password" placeholder="Enter old password" autocomplete="current-password"
-        style="width:100%; padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:4px; color:#fff; font-family:var(--font-mono); font-size:0.8rem; outline:none; margin-bottom:14px; box-sizing:border-box;">
-      <input id="cp-new-password" type="password" placeholder="Enter new password" autocomplete="new-password"
-        style="width:100%; padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:4px; color:#fff; font-family:var(--font-mono); font-size:0.8rem; outline:none; margin-bottom:14px; box-sizing:border-box;">
-      <input id="cp-confirm-password" type="password" placeholder="Confirm new password" autocomplete="new-password"
-        style="width:100%; padding:10px 14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:4px; color:#fff; font-family:var(--font-mono); font-size:0.8rem; outline:none; margin-bottom:20px; box-sizing:border-box;">
-      <div style="display:flex; gap:12px; justify-content:center;">
-        <button id="cp-modal-cancel" style="flex:1; padding:10px; background:transparent; border:1px solid rgba(255,255,255,0.15); border-radius:4px; color:#aaa; font-family:var(--font-mono); font-size:0.75rem; letter-spacing:1px; cursor:pointer;">CANCEL</button>
-        <button id="cp-modal-confirm" style="flex:1; padding:10px; background:rgba(0,229,255,0.1); border:1px solid rgba(0,229,255,0.3); border-radius:4px; color:var(--cyan); font-family:var(--font-mono); font-size:0.75rem; letter-spacing:1px; cursor:pointer;">SAVE</button>
+  <!-- ── Change Password Modal ─────────────────────────────── -->
+  <div class="lk-modal-overlay" id="change-password-modal" style="display:none;">
+    <div class="lk-modal">
+      <div class="lk-modal-icon">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
       </div>
-      <p id="cp-modal-error" style="font-size:0.68rem; margin-top:14px; min-height:1em;"></p>
+      <h2 class="lk-modal-title">Change Password</h2>
+      <input id="cp-old-password" type="password" class="lk-modal-input" placeholder="Current password" autocomplete="current-password">
+      <input id="cp-new-password" type="password" class="lk-modal-input" placeholder="New password" autocomplete="new-password">
+      <input id="cp-confirm-password" type="password" class="lk-modal-input" placeholder="Confirm new password" autocomplete="new-password">
+      <div class="lk-modal-actions">
+        <button class="lk-btn-secondary" id="cp-modal-cancel">Cancel</button>
+        <button class="lk-btn-primary" id="cp-modal-confirm">Save</button>
+      </div>
+      <p id="cp-modal-error" class="lk-modal-error"></p>
+    </div>
+  </div>
+
+  <!-- ── Secure Account Modal ──────────────────────────────── -->
+  <div class="lk-modal-overlay" id="secure-account-modal" style="display:none;">
+    <div class="lk-modal">
+      <div class="lk-modal-icon">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      </div>
+      <h2 class="lk-modal-title">Secure Account</h2>
+      <p class="lk-modal-desc">Link a recovery email. A code will be sent to this address if you ever forget your password.</p>
+      <p class="lk-modal-label">Current: <strong id="secure-email-current">NOT SET</strong></p>
+      <input id="secure-email-input" type="email" class="lk-modal-input" placeholder="your@gmail.com" autocomplete="email">
+      <div class="lk-modal-actions">
+        <button class="lk-btn-secondary" id="secure-modal-cancel">Cancel</button>
+        <button class="lk-btn-primary" id="save-email-btn">Save Email</button>
+      </div>
+      <p id="secure-email-status" class="lk-modal-error"></p>
+    </div>
+  </div>
+
+  <!-- ── Upgrade Modal ─────────────────────────────────────── -->
+  <div class="lk-modal-overlay" id="upgrade-modal" style="display:none;">
+    <div class="lk-modal">
+      <div class="lk-modal-icon" style="background:rgba(255,193,7,0.12);color:#ffc107;">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+      </div>
+      <h2 class="lk-modal-title">Upgrade Storage</h2>
+      <p class="lk-modal-desc">Your locker is on the free plan. Upgrade for more space when paid plans launch.</p>
+      <div class="lk-upgrade-plan">
+        <div class="lk-upgrade-plan-row"><span>Current plan</span><strong>Free</strong></div>
+        <div class="lk-upgrade-plan-row"><span>Total storage</span><strong>10 GB</strong></div>
+        <div class="lk-upgrade-plan-row"><span>Per note</span><strong>1 GB</strong></div>
+        <div class="lk-upgrade-plan-row"><span>Transfers</span><strong>Included in 10 GB</strong></div>
+      </div>
+      <div class="lk-modal-actions">
+        <button class="lk-btn-secondary" id="upgrade-modal-close">Close</button>
+        <button class="lk-btn-primary" id="upgrade-modal-notify" disabled title="Coming soon">Notify Me</button>
+      </div>
     </div>
   </div>
 
   <script src="app.js"></script>
   <script>
-    (async function initLockerPage() {
-      const params = new URLSearchParams(window.location.search);
-      const lockerName = (params.get('name') || '').trim();
-      const vaultIdDisplay = document.getElementById('vault-id-display');
-      const tabsContainer = document.getElementById('notes-tabs');
-      const addNoteBtn = document.getElementById('add-note-btn');
-      const saveBtn = document.getElementById('save-locker-btn');
-      const reloadBtn = document.getElementById('reload-locker-btn');
-      const assetList = document.querySelector('.asset-list');
-      const rightColumn = document.querySelector('.locker-right-column');
-      const rightColumnTitle = document.querySelector('.column-title');
-      const dropzone = document.querySelector('.asset-dropzone');
-      const importBtn = document.querySelector('.import-file-btn');
-      const toolbar = document.querySelector('.editor-toolbar');
-      const mainEditorWrapper = document.querySelector('.locker-editor-wrapper');
-      const notesNav = document.querySelectorAll('.protocol-nav .protocol-item')[0];
-      const filesNav = document.querySelectorAll('.protocol-nav .protocol-item')[1];
-      const API_BASE = window.__DROPLOCK_API_BASE_URL || 'http://localhost:8080';
-      const fileInput = document.createElement('input');
+  // Fallback: if DOMPurify failed to load (offline / CSP), provide a no-op so the app doesn't crash
+  if (typeof DOMPurify === 'undefined') {
+    window.DOMPurify = { sanitize: function(s) { return s; } };
+    console.warn('DOMPurify failed to load — XSS sanitization is inactive.');
+  }
+  (async function initLockerPage() {
+    const API_BASE = window.__DROPLOCK_API_BASE_URL || 'https://droplock-backend-vesm.onrender.com';
+    const params  = new URLSearchParams(window.location.search);
+    const lockerName = (params.get('name') || '').trim();
+    if (!lockerName) { window.location.href = 'index.html'; return; }
 
-      let notes = [];
-      let allFiles = [];
-      let activeNoteId = '';
-      let mode = 'notes';
-      let lockerPassword = '';
+    // ── DOM refs ────────────────────────────────────────────
+    const vaultNameEl   = document.getElementById('lk-vault-name');
+    const syncLabelEl   = document.getElementById('lk-sync-label');
+    const forceSyncBtn  = document.getElementById('lk-force-sync-btn');
+    const notesList     = document.getElementById('lk-notes-list');
+    const addNoteBtn    = document.getElementById('add-note-btn');
+    const fileList      = document.getElementById('lk-file-list');
+    const dropzone      = document.getElementById('lk-dropzone');
 
-      if (!lockerName) {
-        window.location.href = 'index.html';
+    // Notes open in note.html (no modal on this page)
+
+    // Settings
+    const settingsBtn   = document.getElementById('lk-settings-btn');
+    const settingsDropdown = document.getElementById('lk-settings-dropdown');
+    const themeBtn      = document.getElementById('lk-theme-btn');
+
+    // File input
+    const fileInput = document.createElement('input');
+    fileInput.type = 'file'; fileInput.multiple = true; fileInput.style.display = 'none';
+    document.body.appendChild(fileInput);
+
+    // ── State ───────────────────────────────────────────────
+    let notes = [], allFiles = [], activeNoteId = '', deletedNoteIds = [], deletedFileIds = [], lockerToken = '', lastSynced = null;
+
+    // ── Local cache (instant load) ──────────────────────────
+    const CACHE_KEY = `droplock.lockerCache:${lockerName}`;
+
+    function loadCache() {
+      try {
+        const raw = localStorage.getItem(CACHE_KEY);
+        if (!raw) return null;
+        const data = JSON.parse(raw);
+        if (!data || typeof data !== 'object') return null;
+        return data;
+      } catch (_) { return null; }
+    }
+
+    function saveCache() {
+      try {
+        localStorage.setItem(CACHE_KEY, JSON.stringify({
+          notes,
+          files: allFiles,
+          activeNoteId,
+          deletedNoteIds,
+          deletedFileIds,
+          updatedAt: Date.now(),
+        }));
+      } catch (_) { /* storage full / disabled */ }
+    }
+
+    function clearCache() {
+      try { localStorage.removeItem(CACHE_KEY); } catch (_) {}
+    }
+
+    // ── Helpers ─────────────────────────────────────────────
+    function apiUrl(path) { return `${API_BASE}${path}`; }
+
+    async function fetchJSON(path, options = {}) {
+      const res = await fetch(apiUrl(path), options);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    }
+
+    function lockerAuthHeaders(headers = {}) {
+      const out = { ...headers };
+      if (lockerToken) out["X-Locker-Token"] = lockerToken;
+      return out;
+    }
+
+    async function fetchLockerJSON(path, options = {}) {
+      const next = { ...options, headers: lockerAuthHeaders(options.headers || {}) };
+      return fetchJSON(path, next);
+    }
+
+    async function fetchLocker(path, options = {}) {
+      return fetch(apiUrl(path), { ...options, headers: lockerAuthHeaders(options.headers || {}) });
+    }
+
+    function generateId() {
+      return window.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2,10)}`;
+    }
+
+    function formatSize(bytes) {
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1048576) return `${(bytes/1024).toFixed(1)} KB`;
+      if (bytes < 1073741824) return `${(bytes/1048576).toFixed(1)} MB`;
+      return `${(bytes/1073741824).toFixed(1)} GB`;
+    }
+
+    function fileTypeIcon(name, ct) {
+      const n = (name||'').toLowerCase();
+      if ((ct||'').includes('image')||/\.(png|jpe?g|gif|webp|svg)$/i.test(n))
+        return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>`;
+      if ((ct||'').includes('pdf')||/\.pdf$/i.test(n))
+        return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>`;
+      return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>`;
+    }
+
+    function setSyncLabel(text) { if (syncLabelEl) syncLabelEl.textContent = text; }
+
+    function updateSyncLabel() {
+      if (!lastSynced) { setSyncLabel('Not synced yet'); return; }
+      const secs = Math.floor((Date.now() - lastSynced) / 1000);
+      if (secs < 10) setSyncLabel('Last Synced: just now');
+      else if (secs < 60) setSyncLabel(`Last Synced: ${secs}s ago`);
+      else setSyncLabel(`Last Synced: ${Math.floor(secs/60)} min ago`);
+    }
+    setInterval(updateSyncLabel, 15000);
+
+    // ── Note cards ──────────────────────────────────────────
+    function notePreview(content) {
+      const div = document.createElement('div');
+      div.innerHTML = DOMPurify.sanitize(content || '');
+      const text = (div.textContent || div.innerText || '').trim();
+      return text.length > 120 ? text.slice(0, 120) + '…' : text;
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    }
+
+    // ── Note cards — clicking navigates to note.html ────
+    function noteUrl(nId) {
+      return `note.html?name=${encodeURIComponent(lockerName)}&noteId=${encodeURIComponent(nId)}`;
+    }
+
+    function renderNoteCards() {
+      if (!notesList) return;
+      notesList.innerHTML = '';
+      if (!notes.length) {
+        notesList.innerHTML = `<p class="lk-notes-empty">No notes yet. Hit + to create one.</p>`;
         return;
       }
-      if (vaultIdDisplay) vaultIdDisplay.innerText = lockerName.toUpperCase();
-
-      const oldTextarea = document.querySelector('.secure-textarea');
-      const editor = document.createElement('div');
-      editor.className = 'secure-textarea';
-      editor.contentEditable = 'true';
-      editor.setAttribute('data-placeholder', 'Starts writing now...');
-      editor.style.whiteSpace = 'pre-wrap';
-      editor.style.maxWidth = '100%';
-      editor.style.overflowX = 'hidden';
-      editor.style.overflowWrap = 'anywhere';
-      editor.style.wordBreak = 'break-word';
-      editor.style.overflowY = 'auto';
-      editor.style.border = 'none';
-      editor.style.outline = 'none';
-      editor.innerHTML = '';
-
-      function insertPlainTextAtCursor(target, text) {
-        const selection = window.getSelection();
-        const normalizedText = (text || '').replace(/\r\n?/g, '\n');
-        if (!selection || selection.rangeCount === 0 || !target.contains(selection.anchorNode)) {
-          target.focus();
-          document.execCommand('insertText', false, normalizedText);
-          return;
-        }
-
-        const range = selection.getRangeAt(0);
-        range.deleteContents();
-        const lines = normalizedText.split('\n');
-        const fragment = document.createDocumentFragment();
-
-        lines.forEach((line, index) => {
-          if (index > 0) fragment.appendChild(document.createElement('br'));
-          if (line) {
-            fragment.appendChild(document.createTextNode(line));
-          }
-        });
-
-        const lastNode = fragment.lastChild;
-        range.insertNode(fragment);
-
-        selection.removeAllRanges();
-        const nextRange = document.createRange();
-        if (lastNode) {
-          nextRange.setStartAfter(lastNode);
-        } else {
-          nextRange.selectNodeContents(target);
-          nextRange.collapse(false);
-        }
-        nextRange.collapse(true);
-        selection.addRange(nextRange);
-      }
-
-      editor.addEventListener('paste', (event) => {
-        event.preventDefault();
-        const pastedText = event.clipboardData?.getData('text/plain') || '';
-        insertPlainTextAtCursor(editor, pastedText);
+      notes.forEach(note => {
+        const card = document.createElement('div');
+        card.className = 'lk-note-card';
+        card.dataset.id = note.id;
+        const preview = notePreview(note.content);
+        card.innerHTML = `
+          <div class="lk-note-card-title">${escapeHtml(note.title || 'untitled')}</div>
+          ${preview ? `<div class="lk-note-card-preview">${escapeHtml(preview)}</div>` : ''}
+        `;
+        card.style.cursor = 'pointer';
+        card.addEventListener('click', () => { window.location.href = noteUrl(note.id); });
+        notesList.appendChild(card);
       });
+    }
 
-      if (oldTextarea && oldTextarea.parentNode) oldTextarea.parentNode.replaceChild(editor, oldTextarea);
+    if (addNoteBtn) {
+      addNoteBtn.addEventListener('click', async () => {
+        addNoteBtn.disabled = true;
+        addNoteBtn.textContent = '…';
 
-      const allFilesBoard = document.createElement('div');
-      allFilesBoard.className = 'secure-textarea';
-      allFilesBoard.style.display = 'none';
-      allFilesBoard.style.overflowY = 'auto';
-      mainEditorWrapper.appendChild(allFilesBoard);
+        const newId = generateId();
+        const newNote = { id: newId, title: 'New Note', content: '' };
+        notes.push(newNote);
+        activeNoteId = newId;
+        saveCache();
 
-      fileInput.type = 'file';
-      fileInput.multiple = true;
-      fileInput.style.display = 'none';
-      document.body.appendChild(fileInput);
-
-      function apiUrl(path) {
-        return `${API_BASE}${path}`;
-      }
-
-      async function fetchJSON(path, options = {}) {
-        const res = await fetch(apiUrl(path), options);
-        if (!res.ok) {
-          throw new Error(`Request failed: ${res.status}`);
-        }
-        return res.json();
-      }
-
-      function generateId() {
-        if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
-        return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-      }
-
-      function activeNote() {
-        return notes.find((n) => n.id === activeNoteId) || null;
-      }
-
-      function formatSize(bytes) {
-        if (bytes < 1024) return `${bytes} B`;
-        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-        if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-        return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
-      }
-
-      function fileIconClass(name, contentType) {
-        const lower = (name || '').toLowerCase();
-        if ((contentType || '').includes('image') || /\.(png|jpe?g|gif|webp|svg)$/i.test(lower)) return 'far fa-image fa-lg';
-        if ((contentType || '').includes('pdf') || /\.pdf$/i.test(lower)) return 'far fa-file-pdf fa-lg';
-        if ((contentType || '').includes('video') || /\.(mp4|mov|avi|mkv)$/i.test(lower)) return 'far fa-file-video fa-lg';
-        if ((contentType || '').includes('audio') || /\.(mp3|wav|ogg)$/i.test(lower)) return 'far fa-file-audio fa-lg';
-        if (/\.(zip|rar|7z|tar|gz)$/i.test(lower)) return 'far fa-file-archive fa-lg';
-        return 'far fa-file fa-lg';
-      }
-
-      function saveActiveNoteLocally() {
-        const note = activeNote();
-        if (!note) return;
-        note.content = editor.innerHTML;
-      }
-
-      function renderTabs() {
-        tabsContainer.innerHTML = '';
-        notes.forEach((note) => {
-          const tab = document.createElement('div');
-          tab.className = `browser-tab${note.id === activeNoteId ? ' active' : ''}`;
-          tab.dataset.id = note.id;
-          tab.innerHTML = `<span class="tab-name"></span><i class="fas fa-times tab-close"></i>`;
-          tab.querySelector('.tab-name').innerText = note.title || 'untitled';
-          tabsContainer.appendChild(tab);
-        });
-      }
-
-      function renderEditorFromActive() {
-        const note = activeNote();
-        if (!note) return;
-        editor.innerHTML = note.content || '';
-      }
-
-      function downloadFile(file) {
-        const href = apiUrl(`/api/locker/files/download?name=${encodeURIComponent(lockerName)}&password=${encodeURIComponent(lockerPassword)}&fileId=${encodeURIComponent(file.id)}`);
-        const a = document.createElement('a');
-        a.href = href;
-        a.target = '_blank';
-        a.rel = 'noopener';
-        a.click();
-      }
-
-      async function deleteFile(file) {
-        const ok = window.confirm(`Delete "${file.name}"?`);
-        if (!ok) return;
-        // Optimistic UI: remove immediately
-        allFiles = allFiles.filter((f) => f.id !== file.id);
-        applyMode();
-        // Fire server request in background
+        // Wait for the server to persist the note before navigating,
+        // so note.html doesn't get a "note not found" response.
         try {
-          const res = await fetch(apiUrl('/api/locker/files/delete'), {
+          await fetchLocker('/api/locker/notes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: lockerName, noteId: newId, title: 'New Note', content: '' }),
+          });
+        } catch (_) {
+          // Server unreachable — note.html will load from cache
+        }
+
+        window.location.href = noteUrl(newId);
+      });
+    }
+
+    // ── File list ────────────────────────────────────────────
+    const deleteAllBtn = document.getElementById('lk-delete-all-files-btn');
+
+    function renderFileList() {
+      if (!fileList) return;
+      fileList.innerHTML = '';
+      if (deleteAllBtn) deleteAllBtn.hidden = allFiles.length === 0;
+      if (!allFiles.length) return;
+      allFiles.forEach(file => {
+        const row = document.createElement('div');
+        row.className = 'lk-file-row';
+        row.innerHTML = `
+          <div class="lk-file-type-icon">${fileTypeIcon(file.name, file.contentType)}</div>
+          <div class="lk-file-info">
+            <span class="lk-file-name">${file.name}</span>
+            <span class="lk-file-meta">${formatSize(file.size || 0)} • Encrypted</span>
+          </div>
+          <div class="lk-file-actions">
+            <button class="lk-file-btn lk-file-dl" title="Download">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            </button>
+            <button class="lk-file-btn lk-file-del" title="Delete">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+            </button>
+          </div>
+        `;
+        row.querySelector('.lk-file-dl').addEventListener('click', () => downloadFile(file));
+        row.querySelector('.lk-file-del').addEventListener('click', () => deleteFile(file));
+        fileList.appendChild(row);
+      });
+    }
+
+    async function downloadFile(file) {
+      try {
+        const res = await fetchLocker('/api/locker/files/download', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: lockerName, fileId: file.id }),
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = file.name || 'download';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        alert('Download failed: ' + err.message);
+      }
+    }
+
+    function tombstoneFiles(fileIds) {
+      deletedFileIds = [...new Set([...(deletedFileIds || []), ...fileIds])];
+    }
+
+    async function deleteAllFiles() {
+      if (!allFiles.length) return;
+      if (!confirm(`Delete all ${allFiles.length} file${allFiles.length > 1 ? 's' : ''}? This cannot be undone.`)) return;
+      const toDelete = [...allFiles];
+      tombstoneFiles(toDelete.map(f => f.id));
+      allFiles = [];
+      renderFileList();
+      saveCache();
+
+      let failed = 0;
+      await Promise.all(toDelete.map(async (file) => {
+        try {
+          const res = await fetchLocker('/api/locker/files/delete', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               name: lockerName,
-              password: lockerPassword,
               fileId: file.id,
             }),
           });
-          if (!res.ok) {
-            const text = await res.text().catch(() => '');
-            const hint =
-              res.status === 404
-                ? ' (likely your deployed backend is missing /api/locker/files/delete)'
-                : '';
-            throw new Error((text || `HTTP ${res.status}`) + hint);
-          }
-        } catch (err) {
-          // Silently log — file is already removed from UI
-          console.warn('Delete request failed:', err);
-        }
+          if (!res.ok) failed++;
+        } catch (_) { failed++; }
+      }));
+      if (failed > 0) {
+        alert(`${failed} file(s) could not be deleted on the server. They stay hidden locally — try Reload.`);
       }
+    }
 
-      function renderAssetList(files) {
-        if (!assetList) return;
-        assetList.innerHTML = '';
-        if (!files.length) {
-          const empty = document.createElement('div');
-          empty.className = 'asset-size';
-          empty.innerText = 'NO FILES YET';
-          assetList.appendChild(empty);
-          return;
-        }
-        files.forEach((file) => {
-          const card = document.createElement('div');
-          card.className = 'asset-card';
-          card.innerHTML = `
-            <div class="asset-icon"><i class="${fileIconClass(file.name, file.contentType)}"></i></div>
-            <div class="asset-meta">
-              <div class="asset-name"></div>
-              <div class="asset-size"></div>
-            </div>
-            <button class="asset-delete-btn" type="button">CANCEL</button>
-          `;
-          card.querySelector('.asset-name').innerText = file.name;
-          card.querySelector('.asset-size').innerText = formatSize(file.size || 0);
-          card.addEventListener('click', () => downloadFile(file));
-          const deleteBtn = card.querySelector('.asset-delete-btn');
-          deleteBtn.addEventListener('click', async (evt) => {
-            evt.stopPropagation();
-            try {
-              await deleteFile(file);
-            } catch (err) {
-              alert(`Unable to delete file: ${err && err.message ? err.message : 'unknown error'}`);
-            }
-          });
-          assetList.appendChild(card);
+    if (deleteAllBtn) {
+      deleteAllBtn.addEventListener('click', deleteAllFiles);
+    }
+
+    async function deleteFile(file) {
+      if (!confirm(`Delete "${file.name}"?`)) return;
+      tombstoneFiles([file.id]);
+      allFiles = allFiles.filter(f => f.id !== file.id);
+      renderFileList();
+      saveCache();
+      try {
+        const res = await fetchLocker('/api/locker/files/delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: lockerName,
+            fileId: file.id,
+          }),
         });
-      }
+        if (!res.ok) console.warn('Delete server error', res.status);
+      } catch (err) { console.warn('Delete failed', err); }
+    }
 
-      function renderAllFilesBoard() {
-        allFilesBoard.innerHTML = '';
-        if (!allFiles.length) {
-          allFilesBoard.innerHTML = '<div class="asset-size">NO FILES IN THIS LOCKER</div>';
-          return;
-        }
-        allFiles.forEach((file) => {
-          const row = document.createElement('div');
-          row.className = 'asset-card';
-          row.style.marginBottom = '10px';
-          row.innerHTML = `
-            <div class="asset-icon"><i class="${fileIconClass(file.name, file.contentType)}"></i></div>
-            <div class="asset-meta">
-              <div class="asset-name"></div>
-              <div class="asset-size"></div>
-            </div>
-            <button class="asset-delete-btn" type="button">CANCEL</button>
-          `;
-          row.querySelector('.asset-name').innerText = `${file.name} (${file.noteId || 'unknown note'})`;
-          row.querySelector('.asset-size').innerText = formatSize(file.size || 0);
-          row.addEventListener('click', () => downloadFile(file));
-          const deleteBtn = row.querySelector('.asset-delete-btn');
-          deleteBtn.addEventListener('click', async (evt) => {
-            evt.stopPropagation();
-            try {
-              await deleteFile(file);
-            } catch (err) {
-              alert(`Unable to delete file: ${err && err.message ? err.message : 'unknown error'}`);
-            }
-          });
-          allFilesBoard.appendChild(row);
-        });
-      }
-
-      function noteFiles() {
-        return allFiles.filter((f) => f.noteId === activeNoteId);
-      }
-
-      function applyMode() {
-        if (mode === 'files') {
-          editor.style.display = 'none';
-          if (toolbar) toolbar.style.display = 'none';
-          allFilesBoard.style.display = 'block';
-          // Hide the entire right column in FILES mode
-          if (rightColumn) rightColumn.style.display = 'none';
-          renderAllFilesBoard();
-          return;
-        }
-        editor.style.display = 'block';
-        if (toolbar) toolbar.style.display = 'flex';
-        allFilesBoard.style.display = 'none';
-        // Show right column in NOTES mode
-        if (rightColumn) rightColumn.style.display = 'flex';
-        if (dropzone) dropzone.style.display = 'flex';
-        if (rightColumnTitle) rightColumnTitle.innerText = 'UPLOAD-YOUR-FILES';
-        renderAssetList(noteFiles());
-      }
-
-      async function loadNotesAndFiles() {
-        const notesResp = await fetchJSON(`/api/locker/notes?name=${encodeURIComponent(lockerName)}&password=${encodeURIComponent(lockerPassword)}`);
-        notes = (notesResp.notes || []).map((n) => ({
-          id: n.id,
-          title: n.title || 'untitled',
-          content: n.content || '',
-        }));
-        if (!notes.length) {
-          notes = [{ id: generateId(), title: 'untitled', content: '' }];
-        }
-        if (!activeNoteId || !notes.some((n) => n.id === activeNoteId)) {
-          activeNoteId = notes[0].id;
-        }
-        const filesResp = await fetchJSON(`/api/locker/files?name=${encodeURIComponent(lockerName)}&password=${encodeURIComponent(lockerPassword)}`);
-        allFiles = filesResp.files || [];
-        renderTabs();
-        renderEditorFromActive();
-        applyMode();
-      }
-
-      async function saveAllNotes() {
-        saveActiveNoteLocally();
-        for (const note of notes) {
-          await fetchJSON('/api/locker/notes', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              name: lockerName,
-              password: lockerPassword,
-              noteId: note.id,
-              title: (note.title || 'untitled').trim() || 'untitled',
-              content: note.content || '',
-            }),
-          });
-        }
-      }
-
-      async function ensurePassword() {
-        const storageKey = `droplock.lockerPassword:${lockerName}`;
-        lockerPassword = (sessionStorage.getItem(storageKey) || '').trim();
-        let attempts = 0;
-        while (attempts < 3) {
-          if (!lockerPassword) {
-            lockerPassword = (window.prompt(`Enter password for locker "${lockerName}"`) || '').trim();
-          }
-          if (!lockerPassword) {
-            attempts++;
-            continue;
-          }
-          const res = await fetch(apiUrl('/api/locker/open'), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name: lockerName, password: lockerPassword }),
-          });
-          if (res.ok) {
-            sessionStorage.setItem(storageKey, lockerPassword);
-            return true;
-          }
-          lockerPassword = '';
-          attempts++;
-          alert('Invalid locker password.');
-        }
-        return false;
-      }
-
-      const notesAndFilesNav = document.querySelectorAll('.protocol-nav .protocol-item');
-      notesAndFilesNav.forEach((item, idx) => {
-        item.addEventListener('click', (e) => {
-          e.preventDefault();
-          if (item.classList.contains('settings-nav-item')) {
-            const dropdown = document.querySelector('.settings-dropdown');
-            const icon = item.querySelector('.dropdown-icon');
-            if (dropdown.style.display === 'none') {
-              dropdown.style.display = 'flex';
-              icon.style.transform = 'rotate(180deg)';
-            } else {
-              dropdown.style.display = 'none';
-              icon.style.transform = 'rotate(0deg)';
-            }
-            return;
-          }
-          
-          notesAndFilesNav.forEach((el) => {
-            if (!el.classList.contains('settings-nav-item')) {
-              el.classList.remove('active');
-            }
-          });
-          item.classList.add('active');
-          if (idx === 0) mode = 'notes';
-          if (idx === 1) mode = 'files';
-          applyMode();
-        });
-      });
-
-      tabsContainer.addEventListener('click', async (e) => {
-        if (e.target.classList.contains('tab-close')) {
-          e.stopPropagation();
-          if (notes.length === 1) return;
-          const tab = e.target.closest('.browser-tab');
-          const noteId = tab ? tab.dataset.id : '';
-          if (!noteId) return;
-          saveActiveNoteLocally();
-          const next = notes.find((n) => n.id !== noteId);
-          notes = notes.filter((n) => n.id !== noteId);
-          allFiles = allFiles.filter((f) => f.noteId !== noteId);
-          activeNoteId = next ? next.id : '';
-          renderTabs();
-          renderEditorFromActive();
-          applyMode();
-          await fetch(apiUrl('/api/locker/notes/delete'), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name: lockerName, password: lockerPassword, noteId }),
-          });
-          return;
-        }
-        const tab = e.target.closest('.browser-tab');
-        if (!tab) return;
-        if (activeNoteId === tab.dataset.id) return; // Prevent re-rendering same tab so dblclick works
-        saveActiveNoteLocally();
-        activeNoteId = tab.dataset.id;
-        renderTabs();
-        renderEditorFromActive();
-        applyMode();
-      });
-
-      tabsContainer.addEventListener('dblclick', (e) => {
-        const nameSpan = e.target.closest('.tab-name');
-        if (!nameSpan) return;
-        const tab = e.target.closest('.browser-tab');
-        const note = notes.find((n) => n.id === (tab ? tab.dataset.id : ''));
-        if (!note) return;
-        nameSpan.contentEditable = 'true';
-        nameSpan.focus();
-        const range = document.createRange();
-        range.selectNodeContents(nameSpan);
-        const sel = window.getSelection();
-        sel.removeAllRanges();
-        sel.addRange(range);
-        const finishRename = () => {
-          nameSpan.contentEditable = 'false';
-          note.title = nameSpan.innerText.trim() || 'untitled';
-          renderTabs();
-        };
-        nameSpan.onblur = finishRename;
-        nameSpan.onkeydown = (evt) => {
-          if (evt.key === 'Enter') {
-            evt.preventDefault();
-            finishRename();
-          }
-        };
-      });
-
-      addNoteBtn.addEventListener('click', () => {
-        saveActiveNoteLocally();
-        const note = {
-          id: generateId(),
-          title: 'untitled',
-          content: '',
-        };
-        notes.push(note);
-        activeNoteId = note.id;
-        mode = 'notes';
-        notesNav.classList.add('active');
-        if (filesNav) filesNav.classList.remove('active');
-        renderTabs();
-        renderEditorFromActive();
-        applyMode();
-      });
-
-      if (toolbar) {
-        const buttons = toolbar.querySelectorAll('.toolbar-btn');
-        const runEditorCommand = (command, value = null) => {
-          editor.focus();
-          document.execCommand(command, false, value);
-        };
-        buttons.forEach((btn) => {
-          btn.addEventListener('mousedown', (evt) => {
-            evt.preventDefault();
-          });
-        });
-        if (buttons[0]) buttons[0].addEventListener('click', () => runEditorCommand('bold'));
-        if (buttons[1]) buttons[1].addEventListener('click', () => runEditorCommand('italic'));
-        if (buttons[2]) buttons[2].addEventListener('click', () => runEditorCommand('insertUnorderedList'));
-        if (buttons[3]) {
-          buttons[3].addEventListener('click', () => {
-            const size = (window.prompt('Enter text size from 1 to 7', '4') || '').trim();
-            if (!/^[1-7]$/.test(size)) return;
-            runEditorCommand('fontSize', size);
-          });
-        }
-      }
-
-      saveBtn.addEventListener('click', async () => {
-        saveBtn.disabled = true;
-        const label = saveBtn.querySelector('span');
-        const oldText = label ? label.innerText : '';
-        if (label) label.innerText = 'SAVING...';
-        try {
-          await saveAllNotes();
-          await loadNotesAndFiles();
-          if (label) label.innerText = 'SAVED';
-          setTimeout(() => {
-            if (label) label.innerText = oldText || 'SAVE';
-          }, 1200);
-        } catch (err) {
-          alert('Unable to save notes. Check your connection.');
-          if (label) label.innerText = oldText || 'SAVE';
-        } finally {
-          saveBtn.disabled = false;
-        }
-      });
-
-      // Ctrl+S keyboard shortcut to save
-      document.addEventListener('keydown', async (e) => {
-        if ((e.ctrlKey || e.metaKey) && e.key === 's') {
-          e.preventDefault(); // Stop browser's default Save dialog
-          if (saveBtn && !saveBtn.disabled) {
-            saveBtn.click();
-          }
-        }
-      });
-
-      // Auto-save every 30 seconds
-      let autoSaveTimer = setInterval(async () => {
-        if (!lockerPassword || notes.length === 0) return;
-        try {
-          await saveAllNotes();
-          const label = saveBtn ? saveBtn.querySelector('span') : null;
-          if (label && !saveBtn.disabled) {
-            const prev = label.innerText;
-            label.innerText = 'AUTO-SAVED';
-            setTimeout(() => { label.innerText = prev; }, 1200);
-          }
-        } catch (e) {
-          // silent fail - user can manually save
-        }
-      }, 30000);
-
-
-
-      reloadBtn.addEventListener('click', () => window.location.reload());
-
-      importBtn.addEventListener('click', () => {
-        if (mode !== 'notes') {
-          alert('Switch to NOTES to upload into a specific note.');
-          return;
-        }
-        fileInput.click();
-      });
-
-      async function uploadFiles(fileList) {
-        if (!fileList.length) return;
-        const note = activeNote();
-        if (!note) return;
-        
-        const form = new FormData();
-        form.append('name', lockerName);
-        form.append('password', lockerPassword);
-        form.append('noteId', note.id);
-        fileList.forEach((file) => form.append('files', file));
-
-        const importBtn = document.querySelector('.import-file-btn');
-        let progressContainer = document.querySelector('.upload-progress-container');
-        if (!progressContainer && dropzone) {
-          progressContainer = document.createElement('div');
-          progressContainer.className = 'upload-progress-container';
-          progressContainer.style.width = '100%';
-          progressContainer.style.marginTop = '15px';
-          progressContainer.style.maxWidth = '180px';
-          progressContainer.innerHTML = `
-            <div class="upload-progress-bar" style="height: 4px; background: rgba(0,229,255,0.1); border-radius: 2px; overflow: hidden; margin: 0 auto;">
-              <div class="upload-progress-fill" style="width: 0%; height: 100%; background: var(--cyan); transition: width 0.1s linear;"></div>
-            </div>
-            <div class="upload-progress-text" style="font-size: 0.55rem; color: var(--cyan); margin-top: 6px; text-align: center; font-family: var(--font-mono); letter-spacing: 1px;">UPLOADING 0%</div>
-          `;
-          dropzone.appendChild(progressContainer);
-        }
-
-        if (importBtn) importBtn.style.display = 'none';
-        
-        const fill = progressContainer ? progressContainer.querySelector('.upload-progress-fill') : null;
-        const text = progressContainer ? progressContainer.querySelector('.upload-progress-text') : null;
-        if (progressContainer) progressContainer.style.display = 'block';
-        if (fill) fill.style.width = '0%';
-        if (text) text.innerText = 'UPLOADING 0%';
-
-        return new Promise((resolve, reject) => {
-          const xhr = new XMLHttpRequest();
-          xhr.open('POST', apiUrl('/api/locker/files/upload'), true);
-          
-          xhr.upload.onprogress = (e) => {
-            if (e.lengthComputable && fill && text) {
-              const p = Math.round((e.loaded / e.total) * 100);
-              fill.style.width = p + '%';
-              text.innerText = `UPLOADING ${p}%`;
-            }
-          };
-
-          xhr.onload = async () => {
-            if (xhr.status >= 200 && xhr.status < 300) {
-              await loadNotesAndFiles();
-              resolve();
-            } else {
-              reject(new Error('Upload failed'));
-            }
-            if (importBtn) importBtn.style.display = 'inline-block';
-            if (progressContainer) progressContainer.style.display = 'none';
-          };
-          
-          xhr.onerror = () => {
-            reject(new Error('Upload failed'));
-            if (importBtn) importBtn.style.display = 'inline-block';
-            if (progressContainer) progressContainer.style.display = 'none';
-          };
-
-          xhr.send(form);
-        });
-      }
-
-      fileInput.addEventListener('change', async (e) => {
-        const files = Array.from(e.target.files || []);
-        fileInput.value = '';
-        if (!files.length) return;
-        try {
-          await uploadFiles(files);
-        } catch (err) {
-          alert('File upload failed.');
-        }
-      });
-
-      if (dropzone) {
-        dropzone.addEventListener('dragover', (e) => {
-          e.preventDefault();
-        });
-        dropzone.addEventListener('drop', async (e) => {
-          e.preventDefault();
-          if (mode !== 'notes') {
-            alert('Switch to NOTES to upload into a specific note.');
-            return;
-          }
-          const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
-          if (!files.length) return;
-          try {
-            await uploadFiles(files);
-          } catch (err) {
-            alert('File upload failed.');
-          }
-        });
-      }
-
-      const authed = await ensurePassword();
-      if (!authed) {
-        window.location.href = 'index.html';
+    // ── File upload ──────────────────────────────────────────
+    async function uploadFiles(fileArr) {
+      if (!fileArr.length) return;
+      const note = notes.find(n => n.id === activeNoteId) || notes[0];
+      if (!note) {
+        alert('Create a note first before uploading files. Files are attached to notes.');
         return;
       }
+      const form = new FormData();
+      form.append('name', lockerName);
+      form.append('noteId', note.id);
+      fileArr.forEach(f => form.append('files', f));
+
+      // Progress indicator in dropzone
+      const origInner = dropzone.innerHTML;
+      dropzone.innerHTML = `
+        <div class="lk-upload-progress">
+          <div class="lk-upload-bar"><div class="lk-upload-fill" id="lk-upload-fill"></div></div>
+          <p class="lk-upload-text" id="lk-upload-text">Uploading 0%…</p>
+        </div>`;
+      const fill = document.getElementById('lk-upload-fill');
+      const text = document.getElementById('lk-upload-text');
+
+      await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', apiUrl('/api/locker/files/upload'), true);
+        if (lockerToken) xhr.setRequestHeader('X-Locker-Token', lockerToken);
+        xhr.upload.onprogress = e => {
+          if (e.lengthComputable && fill && text) {
+            const p = Math.round(e.loaded / e.total * 100);
+            fill.style.width = p + '%';
+            text.textContent = `Uploading ${p}%…`;
+          }
+        };
+        xhr.onload = () => xhr.status < 300 ? resolve() : reject(new Error('Upload failed'));
+        xhr.onerror = () => reject(new Error('Network error'));
+        xhr.send(form);
+      }).then(async () => {
+        try { await loadData(); } catch (_) { /* cache will refresh on next sync */ }
+      }).catch(err => { alert('Upload failed: ' + err.message); });
+
+      dropzone.innerHTML = origInner;
+      bindDropzone();
+    }
+
+    function bindDropzone() {
+      if (!dropzone) return;
+      dropzone.addEventListener('click', () => fileInput.click());
+      ['dragenter','dragover'].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.add('lk-dropzone-hover'); }));
+      ['dragleave','drop'].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.remove('lk-dropzone-hover'); }));
+      dropzone.addEventListener('drop', e => uploadFiles(Array.from(e.dataTransfer?.files || [])));
+    }
+
+    fileInput.addEventListener('change', e => {
+      const files = Array.from(e.target.files || []); fileInput.value = '';
+      if (files.length) uploadFiles(files);
+    });
+
+    // ── Load data ────────────────────────────────────────────
+    async function loadData() {
+      const [notesResp, filesResp] = await Promise.all([
+        fetchLockerJSON('/api/locker/notes?name=' + encodeURIComponent(lockerName)),
+        fetchLockerJSON('/api/locker/files?name=' + encodeURIComponent(lockerName)),
+      ]);
+
+      const rawServerNotes = notesResp.notes || [];
+      const rawServerIds = new Set(rawServerNotes.map(n => n.id));
+      // Drop tombstones once the server confirms the note is gone
+      deletedNoteIds = (deletedNoteIds || []).filter(id => rawServerIds.has(id));
+      const hiddenIds = new Set(deletedNoteIds || []);
+
+      const serverNotes = rawServerNotes
+        .filter(n => !hiddenIds.has(n.id))
+        .map(n => ({
+          id: n.id, title: n.title || 'untitled', content: n.content || ''
+        }));
+
+      // Preserve any local notes not yet confirmed by the server (e.g. just created)
+      const serverIds = new Set(serverNotes.map(n => n.id));
+      const localOnlyNotes = notes.filter(n => !serverIds.has(n.id) && !hiddenIds.has(n.id));
+      notes = [...serverNotes, ...localOnlyNotes];
+
+      if (!notes.length) notes = [{ id: generateId(), title: 'New Note', content: '' }];
+      if (!activeNoteId || !notes.some(n => n.id === activeNoteId)) activeNoteId = notes[0].id;
+
+      const rawServerFiles = filesResp.files || [];
+      deletedFileIds = (deletedFileIds || []).filter(id => rawServerFiles.some(f => f.id === id));
+      const hiddenFileIds = new Set(deletedFileIds || []);
+      allFiles = rawServerFiles.filter(f => !hiddenFileIds.has(f.id) && !hiddenIds.has(f.noteId));
+      lastSynced = Date.now();
+      updateSyncLabel();
+      renderNoteCards();
+      renderFileList();
+      saveCache();
+    }
+
+    // ── Render from cache (instant) ──────────────────────────
+    function hydrateFromCache() {
+      const cached = loadCache();
+      if (!cached) return false;
+      notes          = Array.isArray(cached.notes) ? cached.notes : [];
+      deletedNoteIds = Array.isArray(cached.deletedNoteIds) ? cached.deletedNoteIds : [];
+      deletedFileIds = Array.isArray(cached.deletedFileIds) ? cached.deletedFileIds : [];
+      const hiddenFileIds = new Set(deletedFileIds);
+      allFiles       = (Array.isArray(cached.files) ? cached.files : []).filter(f => !hiddenFileIds.has(f.id));
+      activeNoteId   = cached.activeNoteId || (notes[0]?.id || '');
+      if (notes.length || allFiles.length) {
+        renderNoteCards();
+        renderFileList();
+        lastSynced = cached.updatedAt || null;
+        updateSyncLabel();
+        return true;
+      }
+      return false;
+    }
+
+    // ── Reload & Upgrade ─────────────────────────────────────
+    if (forceSyncBtn) {
+      forceSyncBtn.addEventListener('click', () => window.location.reload());
+    }
+
+    const upgradeBtn = document.getElementById('lk-upgrade-btn');
+    const upgradeModal = document.getElementById('upgrade-modal');
+    const upgradeModalClose = document.getElementById('upgrade-modal-close');
+    upgradeBtn?.addEventListener('click', () => { if (upgradeModal) upgradeModal.style.display = 'flex'; });
+    upgradeModalClose?.addEventListener('click', () => { if (upgradeModal) upgradeModal.style.display = 'none'; });
+    upgradeModal?.addEventListener('click', e => { if (e.target === upgradeModal) upgradeModal.style.display = 'none'; });
+
+    // ── Settings dropdown ────────────────────────────────────
+    if (settingsBtn && settingsDropdown) {
+      settingsBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        settingsDropdown.classList.toggle('lk-settings-open');
+      });
+      document.addEventListener('click', () => settingsDropdown.classList.remove('lk-settings-open'));
+    }
+
+    if (themeBtn) {
+      themeBtn.addEventListener('click', () => {
+        document.body.classList.toggle('light-mode');
+        try { localStorage.setItem('droplock.theme', document.body.classList.contains('light-mode') ? 'light' : 'dark'); } catch(_) {}
+        settingsDropdown.classList.remove('lk-settings-open');
+      });
+    }
+
+    // ── Delete Locker ────────────────────────────────────────
+    const deleteModal        = document.getElementById('delete-locker-modal');
+    const deleteConfirmLabel = document.getElementById('delete-confirm-label');
+    const deleteConfirmInput = document.getElementById('delete-confirm-input');
+    const deleteModalCancel  = document.getElementById('delete-modal-cancel');
+    const deleteModalConfirm = document.getElementById('delete-modal-confirm');
+    const deleteModalError   = document.getElementById('delete-modal-error');
+
+    document.getElementById('lk-delete-account-btn')?.addEventListener('click', () => {
+      deleteConfirmLabel.textContent = lockerName.toUpperCase();
+      deleteConfirmInput.value = '';
+      deleteModalError.textContent = '';
+      deleteModal.style.display = 'flex';
+      settingsDropdown.classList.remove('lk-settings-open');
+      setTimeout(() => deleteConfirmInput.focus(), 50);
+    });
+    deleteModalCancel?.addEventListener('click', () => { deleteModal.style.display = 'none'; });
+    deleteModal?.addEventListener('click', e => { if (e.target === deleteModal) deleteModal.style.display = 'none'; });
+    deleteModalConfirm?.addEventListener('click', async () => {
+      const typed = (deleteConfirmInput.value || '').trim().toLowerCase();
+      if (typed !== lockerName.toLowerCase()) { deleteModalError.textContent = 'Locker name does not match.'; return; }
+      deleteModalConfirm.disabled = true; deleteModalConfirm.textContent = 'Deleting…';
       try {
-        await loadNotesAndFiles();
+        const res = await fetchLocker('/api/locker/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: lockerName }) });
+        if (!res.ok) throw new Error(await res.text());
+        sessionStorage.removeItem(tokenKey);
+        clearCache();
+        window.location.href = 'index.html';
       } catch (err) {
-        alert('Unable to load locker data.');
+        deleteModalError.textContent = `Failed: ${err.message}`;
+        deleteModalConfirm.disabled = false; deleteModalConfirm.textContent = 'Delete';
       }
+    });
 
-      // --- Delete Locker Modal ---
-      const deleteModal = document.getElementById('delete-locker-modal');
-      const deleteConfirmLabel = document.getElementById('delete-confirm-label');
-      const deleteConfirmInput = document.getElementById('delete-confirm-input');
-      const deleteModalCancel = document.getElementById('delete-modal-cancel');
-      const deleteModalConfirm = document.getElementById('delete-modal-confirm');
-      const deleteModalError = document.getElementById('delete-modal-error');
+    // ── Change Password ───────────────────────────────────────
+    const cpModal   = document.getElementById('change-password-modal');
+    const cpOld     = document.getElementById('cp-old-password');
+    const cpNew     = document.getElementById('cp-new-password');
+    const cpConfirm = document.getElementById('cp-confirm-password');
+    const cpCancel  = document.getElementById('cp-modal-cancel');
+    const cpConfirmBtn = document.getElementById('cp-modal-confirm');
+    const cpError   = document.getElementById('cp-modal-error');
 
-      const deleteAccountLink = [...document.querySelectorAll('.dropdown-item')]
-        .find(el => el.innerText.includes('DELETE ACCOUNT'));
-
-      if (deleteAccountLink) {
-        deleteAccountLink.addEventListener('click', (e) => {
-          e.preventDefault();
-          deleteConfirmLabel.innerText = lockerName.toUpperCase();
-          deleteConfirmInput.value = '';
-          deleteModalError.innerText = '';
-          deleteModal.style.display = 'flex';
-          setTimeout(() => deleteConfirmInput.focus(), 50);
-        });
-      }
-
-      if (deleteModalCancel) {
-        deleteModalCancel.addEventListener('click', () => {
-          deleteModal.style.display = 'none';
-        });
-      }
-
-      if (deleteModalConfirm) {
-        deleteModalConfirm.addEventListener('click', async () => {
-          deleteModalError.innerText = '';
-          const typed = (deleteConfirmInput.value || '').trim().toLowerCase();
-          if (typed !== lockerName.toLowerCase()) {
-            deleteModalError.innerText = 'Locker name does not match. Please try again.';
-            return;
-          }
-          deleteModalConfirm.disabled = true;
-          deleteModalConfirm.innerText = 'DELETING...';
-          try {
-            const res = await fetch(apiUrl('/api/locker/delete'), {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ name: lockerName, password: lockerPassword }),
-            });
-            if (!res.ok) {
-              const txt = await res.text().catch(() => '');
-              throw new Error(txt || `HTTP ${res.status}`);
-            }
-            sessionStorage.removeItem(`droplock.lockerPassword:${lockerName}`);
-            window.location.href = 'index.html';
-          } catch (err) {
-            deleteModalError.innerText = `Failed: ${err && err.message ? err.message : 'unknown error'}`;
-            deleteModalConfirm.disabled = false;
-            deleteModalConfirm.innerText = 'DELETE';
-          }
-        });
-      }
-
-      // Close modal on backdrop click
-      deleteModal.addEventListener('click', (e) => {
-        if (e.target === deleteModal) deleteModal.style.display = 'none';
-      });
-
-      // --- Change Password Modal ---
-      const cpModal = document.getElementById('change-password-modal');
-      const cpOldInput = document.getElementById('cp-old-password');
-      const cpNewInput = document.getElementById('cp-new-password');
-      const cpConfirmInput = document.getElementById('cp-confirm-password');
-      const cpCancel = document.getElementById('cp-modal-cancel');
-      const cpConfirm = document.getElementById('cp-modal-confirm');
-      const cpError = document.getElementById('cp-modal-error');
-
-      const changePasswordLink = [...document.querySelectorAll('.dropdown-item')]
-        .find(el => el.innerText.includes('CHANGE PASSWORD'));
-
-      function closeCpModal() {
+    document.getElementById('lk-change-password-btn')?.addEventListener('click', () => {
+      cpOld.value = cpNew.value = cpConfirm.value = ''; cpError.textContent = '';
+      cpModal.style.display = 'flex'; settingsDropdown.classList.remove('lk-settings-open');
+      setTimeout(() => cpOld.focus(), 50);
+    });
+    cpCancel?.addEventListener('click',  () => { cpModal.style.display = 'none'; });
+    cpModal?.addEventListener('click',   e => { if (e.target === cpModal) cpModal.style.display = 'none'; });
+    cpConfirmBtn?.addEventListener('click', async () => {
+      cpError.textContent = '';
+      const oldPw = cpOld.value.trim(), newPw = cpNew.value.trim(), conf = cpConfirm.value.trim();
+      if (!oldPw||!newPw||!conf) { cpError.textContent = 'All fields required.'; return; }
+      if (newPw !== conf) { cpError.textContent = 'Passwords do not match.'; return; }
+      if (newPw.length < 4) { cpError.textContent = 'Minimum 4 characters.'; return; }
+      cpConfirmBtn.disabled = true; cpConfirmBtn.textContent = 'Saving…';
+      try {
+        const res = await fetchLocker('/api/locker/change-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: lockerName, oldPassword: oldPw, newPassword: newPw }) });
+        if (!res.ok) throw new Error(await res.text());
+        lockerToken = '';
+        sessionStorage.removeItem(tokenKey);
         cpModal.style.display = 'none';
-        cpOldInput.value = '';
-        cpNewInput.value = '';
-        cpConfirmInput.value = '';
-        cpError.innerText = '';
-        cpError.style.color = '#ff4a4a';
+      } catch (err) {
+        cpError.textContent = `Failed: ${err.message}`;
+        cpConfirmBtn.disabled = false; cpConfirmBtn.textContent = 'Save';
       }
+    });
 
-      if (changePasswordLink) {
-        changePasswordLink.addEventListener('click', (e) => {
-          e.preventDefault();
-          cpError.innerText = '';
-          cpOldInput.value = '';
-          cpNewInput.value = '';
-          cpConfirmInput.value = '';
-          cpModal.style.display = 'flex';
-          setTimeout(() => cpOldInput.focus(), 50);
-        });
-      }
+    // ── Secure Account ────────────────────────────────────────
+    const secureModal   = document.getElementById('secure-account-modal');
+    const secureEmail   = document.getElementById('secure-email-input');
+    const secureCurrent = document.getElementById('secure-email-current');
+    const secureCancel  = document.getElementById('secure-modal-cancel');
+    const secureStatus  = document.getElementById('secure-email-status');
+    const saveEmailBtn  = document.getElementById('save-email-btn');
+    const secureNudge   = document.getElementById('lk-secure-nudge');
+    const hasEmailKey   = 'droplock.lockerHasEmail:' + lockerName;
 
-      if (cpCancel) cpCancel.addEventListener('click', closeCpModal);
+    function setSecureNudgeVisible(show) {
+      if (!secureNudge) return;
+      secureNudge.hidden = !show;
+    }
 
-      cpModal.addEventListener('click', (e) => {
-        if (e.target === cpModal) closeCpModal();
-      });
+    function lockerEmailPayload() {
+      return { name: lockerName };
+    }
 
-      if (cpConfirm) {
-        cpConfirm.addEventListener('click', async () => {
-          cpError.style.color = '#ff4a4a';
-          cpError.innerText = '';
-          const oldPw = (cpOldInput.value || '').trim();
-          const newPw = (cpNewInput.value || '').trim();
-          const confirmPw = (cpConfirmInput.value || '').trim();
-          if (!oldPw || !newPw || !confirmPw) {
-            cpError.innerText = 'All fields are required.';
-            return;
-          }
-          if (newPw !== confirmPw) {
-            cpError.innerText = 'New passwords do not match.';
-            return;
-          }
-          if (newPw.length < 4) {
-            cpError.innerText = 'New password must be at least 4 characters.';
-            return;
-          }
-          cpConfirm.disabled = true;
-          cpConfirm.innerText = 'SAVING...';
-          try {
-            const res = await fetch(apiUrl('/api/locker/change-password'), {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                name: lockerName,
-                oldPassword: oldPw,
-                newPassword: newPw,
-              }),
-            });
-            if (!res.ok) {
-              const txt = await res.text().catch(() => '');
-              throw new Error(txt || `HTTP ${res.status}`);
-            }
-            // Update cached password so future saves still work
-            lockerPassword = newPw;
-            const storageKey = `droplock.lockerPassword:${lockerName}`;
-            sessionStorage.setItem(storageKey, newPw);
-            cpError.style.color = 'var(--cyan)';
-            cpError.innerText = 'Password changed successfully!';
-            cpConfirm.innerText = 'SAVE';
-            cpConfirm.disabled = false;
-            setTimeout(closeCpModal, 1800);
-          } catch (err) {
-            cpError.innerText = `Failed: ${err && err.message ? err.message : 'unknown error'}`;
-            cpConfirm.disabled = false;
-            cpConfirm.innerText = 'SAVE';
-          }
-        });
-      }
-      // --- Secure Account View ---
-      const secureAccountView = document.getElementById('secure-account-view');
-      const notesViewHeader = document.getElementById('notes-view-header');
-      const notesViewEditor = document.getElementById('notes-view-editor');
-      const rightColFiles = document.getElementById('right-col-files');
-      const rightColSecurity = document.getElementById('right-col-security');
-      const secureEmailInput = document.getElementById('secure-email-input');
-      const secureEmailValue = document.getElementById('secure-email-value');
-      const saveEmailBtn = document.getElementById('save-email-btn');
-      const backToNotesBtn = document.getElementById('back-to-notes-btn');
-      const secureEmailStatus = document.getElementById('secure-email-status');
+    try {
+      if (sessionStorage.getItem(hasEmailKey) === '1') setSecureNudgeVisible(false);
+    } catch (_) {}
 
-      const secureAccountLink = [...document.querySelectorAll('.dropdown-item')]
-        .find(el => el.innerText.includes('SECURE ACCOUNT'));
+    async function openSecureAccountModal() {
+      if (!secureModal) return;
+      secureStatus.textContent = ''; secureEmail.value = '';
+      secureModal.style.display = 'flex';
+      settingsDropdown?.classList.remove('lk-settings-open');
+      try {
+        const res = await fetchLocker('/api/locker/get-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(lockerEmailPayload()) });
+        if (res.ok) {
+          const d = await res.json();
+          const em = (d.email || '').trim();
+          if (secureCurrent) secureCurrent.textContent = em || 'NOT SET';
+          if (em) secureEmail.value = em;
+        }
+      } catch (_) {}
+    }
 
-      let secureAccountActive = false;
-
-      function enterSecureAccountMode() {
-        secureAccountActive = true;
-        // Hide notes UI
-        if (notesViewHeader) notesViewHeader.style.display = 'none';
-        if (notesViewEditor) notesViewEditor.style.display = 'none';
-        if (allFilesBoard) allFilesBoard.style.display = 'none';
-        // Show secure account view
-        if (secureAccountView) secureAccountView.style.display = 'flex';
-        // Swap right column
-        if (rightColFiles) rightColFiles.style.display = 'none';
-        if (rightColSecurity) rightColSecurity.style.display = 'block';
-        if (rightColumn) rightColumn.style.display = 'flex';
-        // Clear status
-        if (secureEmailStatus) { secureEmailStatus.innerText = ''; secureEmailStatus.className = 'secure-email-status'; }
-        // Load current email
-        loadCurrentEmail();
-      }
-
-      function exitSecureAccountMode() {
-        secureAccountActive = false;
-        // Restore notes UI
-        if (notesViewHeader) notesViewHeader.style.display = '';
-        if (notesViewEditor) notesViewEditor.style.display = '';
-        if (secureAccountView) secureAccountView.style.display = 'none';
-        // Restore right column
-        if (rightColFiles) rightColFiles.style.display = '';
-        if (rightColSecurity) rightColSecurity.style.display = 'none';
-        // Restore correct mode
-        applyMode();
-      }
-
-      async function loadCurrentEmail() {
+    async function refreshSecureNudge() {
+      try {
+        const res = await fetchLocker('/api/locker/get-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(lockerEmailPayload()) });
+        if (!res.ok) return;
+        const d = await res.json();
+        const hasEmail = !!(d.email || '').trim();
+        setSecureNudgeVisible(!hasEmail);
+        try { sessionStorage.setItem(hasEmailKey, hasEmail ? '1' : '0'); } catch (_) {}
+      } catch (_) {
         try {
-          const res = await fetch(apiUrl('/api/locker/get-email'), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name: lockerName, password: lockerPassword }),
-          });
-          if (res.ok) {
-            const data = await res.json();
-            const email = (data.email || '').trim();
-            if (secureEmailValue) {
-              secureEmailValue.innerText = email || 'NOT SET';
-              secureEmailValue.style.color = email ? 'var(--cyan)' : 'var(--text-dim)';
-            }
-            if (secureEmailInput && email) {
-              secureEmailInput.value = email;
-            }
+          if (sessionStorage.getItem(hasEmailKey) === '1') setSecureNudgeVisible(false);
+        } catch (_) {}
+      }
+    }
+
+    document.getElementById('lk-secure-account-btn')?.addEventListener('click', openSecureAccountModal);
+    secureNudge?.addEventListener('click', openSecureAccountModal);
+    secureCancel?.addEventListener('click', () => { secureModal.style.display = 'none'; });
+    secureModal?.addEventListener('click', e => { if (e.target === secureModal) secureModal.style.display = 'none'; });
+    saveEmailBtn?.addEventListener('click', async () => {
+      const email = secureEmail.value.trim();
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { secureStatus.textContent = 'Enter a valid email.'; secureStatus.className = 'lk-modal-error'; return; }
+      saveEmailBtn.disabled = true; saveEmailBtn.textContent = 'Saving…';
+      try {
+        const res = await fetchLocker('/api/locker/set-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...lockerEmailPayload(), email }) });
+        if (!res.ok) throw new Error(await res.text());
+        secureStatus.textContent = 'Saved!'; secureStatus.className = 'lk-modal-success';
+        if (secureCurrent) secureCurrent.textContent = email;
+        setSecureNudgeVisible(false);
+        try { sessionStorage.setItem(hasEmailKey, '1'); } catch (_) {}
+      } catch (err) { secureStatus.textContent = `Failed: ${err.message}`; secureStatus.className = 'lk-modal-error'; }
+      finally { saveEmailBtn.disabled = false; saveEmailBtn.textContent = 'Save Email'; }
+    });
+
+    // ── Boot ─────────────────────────────────────────────────
+    if (vaultNameEl) vaultNameEl.textContent = lockerName;
+
+    // Apply stored theme
+    try { if (localStorage.getItem('droplock.theme') === 'light') document.body.classList.add('light-mode'); } catch(_) {}
+
+    // Bind UI first so the cached view is interactive immediately
+    bindDropzone();
+
+    // Pull session password (set when user opened locker from home page) and render cached content NOW
+    const tokenKey = 'droplock.lockerToken:' + lockerName;
+    const passwordKey = 'droplock.lockerPassword:' + lockerName;
+    lockerToken = (sessionStorage.getItem(tokenKey) || '').trim();
+    let storedPassword = (sessionStorage.getItem(passwordKey) || '').trim();
+
+    const hasCached = hydrateFromCache();
+    if (hasCached) {
+      setSyncLabel(lastSynced ? `Last Synced: ${Math.floor((Date.now() - lastSynced)/60000)} min ago` : 'Cached · syncing…');
+    } else {
+      setSyncLabel('Connecting…');
+    }
+
+    // Auth (verifies password and then loads fresh data in background)
+    async function tryOpen(password) {
+      try {
+        const res = await fetch(apiUrl("/api/locker/open"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: lockerName, password })
+        });
+        if (!res.ok) return { ok: false, status: res.status };
+        const data = await res.json().catch(() => ({}));
+        const token = (data.lockerToken || "").trim();
+        return { ok: true, token };
+      } catch (err) {
+        return { ok: false, error: err };
+      }
+    }
+
+    async function ensureLockerSession() {
+      // 1. Try stored password first (from index page redirect or prior session)
+      if (storedPassword) {
+        const r = await tryOpen(storedPassword);
+        if (r.ok) {
+          if (r.token) {
+            lockerToken = r.token;
+            sessionStorage.setItem(tokenKey, lockerToken);
           }
-        } catch (err) {
-          console.warn('Failed to load current email:', err);
+          // Success — keep password in sessionStorage for the change-password flow only
+          sessionStorage.setItem(passwordKey, storedPassword);
+          return true;
         }
       }
 
-      if (secureAccountLink) {
-        secureAccountLink.addEventListener('click', (e) => {
-          e.preventDefault();
-          enterSecureAccountMode();
-          // Close the dropdown
-          const dropdown = document.querySelector('.settings-dropdown');
-          const icon = document.querySelector('.settings-nav-item .dropdown-icon');
-          if (dropdown) dropdown.style.display = 'none';
-          if (icon) icon.style.transform = 'rotate(0deg)';
-        });
+      // 2. Fallback to prompt
+      for (let i = 0; i < 3; i++) {
+        const entered = prompt(`Password for locker "${lockerName}"`);
+        if (entered === null) return false; // user cancelled
+        const password = entered.trim();
+        if (!password) continue;
+        const r = await tryOpen(password);
+        if (!r.ok) {
+          if (r.status === 401) { alert("Wrong password."); continue; }
+          alert("Couldn't reach the locker. Please try again.");
+          return false;
+        }
+        storedPassword = password;
+        sessionStorage.setItem(passwordKey, password);
+        if (r.token) {
+          lockerToken = r.token;
+          sessionStorage.setItem(tokenKey, lockerToken);
+        }
+        return true;
+      }
+      return false;
+    }
+
+    // Background sync — does not block the UI when cache is shown
+    (async function backgroundSync() {
+      // If we have neither a token nor a stored password, we must authenticate first
+      if (!lockerToken && !storedPassword) {
+        const ok = await ensureLockerSession();
+        if (!ok) {
+          if (hasCached) { setSyncLabel('Offline · showing cached'); return; }
+          window.location.href = 'index.html';
+          return;
+        }
       }
 
-      if (backToNotesBtn) {
-        backToNotesBtn.addEventListener('click', (e) => {
-          e.preventDefault();
-          exitSecureAccountMode();
-        });
+      // Try to load data. If it fails because the token/session is stale, re-auth once and retry.
+      try {
+        await loadData();
+        await refreshSecureNudge();
+      } catch (err) {
+        // Clear stale token and try password again
+        lockerToken = '';
+        sessionStorage.removeItem(tokenKey);
+        const ok = await ensureLockerSession();
+        if (!ok) {
+          if (hasCached) { setSyncLabel('Sync failed · showing cached'); return; }
+          alert('Unable to load locker data.');
+          return;
+        }
+        try {
+          await loadData();
+          await refreshSecureNudge();
+        } catch (_) { setSyncLabel(hasCached ? 'Sync failed · showing cached' : 'Load failed'); }
       }
-
-      if (saveEmailBtn) {
-        saveEmailBtn.addEventListener('click', async () => {
-          const email = (secureEmailInput.value || '').trim();
-          if (!email) {
-            secureEmailStatus.innerText = 'Please enter a valid email address.';
-            secureEmailStatus.className = 'secure-email-status error';
-            return;
-          }
-          // Basic email format check
-          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            secureEmailStatus.innerText = 'Invalid email format.';
-            secureEmailStatus.className = 'secure-email-status error';
-            return;
-          }
-          saveEmailBtn.disabled = true;
-          saveEmailBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> SAVING...';
-          try {
-            const res = await fetch(apiUrl('/api/locker/set-email'), {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ name: lockerName, password: lockerPassword, email }),
-            });
-            if (!res.ok) {
-              const txt = await res.text().catch(() => '');
-              throw new Error(txt || `HTTP ${res.status}`);
-            }
-            secureEmailStatus.innerText = 'Recovery email saved successfully!';
-            secureEmailStatus.className = 'secure-email-status success';
-            if (secureEmailValue) {
-              secureEmailValue.innerText = email;
-              secureEmailValue.style.color = 'var(--cyan)';
-            }
-          } catch (err) {
-            secureEmailStatus.innerText = `Failed: ${err && err.message ? err.message : 'unknown error'}`;
-            secureEmailStatus.className = 'secure-email-status error';
-          } finally {
-            saveEmailBtn.disabled = false;
-            saveEmailBtn.innerHTML = '<i class="fas fa-check"></i> SAVE EMAIL';
-          }
-        });
-      }
-
     })();
+
+  })();
   </script>
 </body>
 </html>

@@ -33,14 +33,13 @@ if (themeToggle) {
 }
 
 function updateLogo() {
-  const logoImg = document.querySelector('.logo-img');
+  const logoImg = document.getElementById('site-logo');
   if (!logoImg) return;
   
   if (document.body.classList.contains('light-mode')) {
-    logoImg.src = 'images/droplock-black-logo.webp';
+    logoImg.src = 'images/droplock-black-logo.webp'; // Black logo
   } else {
-    // Default logo for dark mode
-    logoImg.src = 'images/DropLock_logo-.webp';
+    logoImg.src = 'images/DropLock_logo-.webp'; // White logo
   }
 }
 
@@ -62,149 +61,73 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 
-function getThemeColors() {
-  const isLight = document.body.classList.contains('light-mode');
-  return {
-    line: isLight ? '#333333' : '#c8c8c8',
-    dotBright: isLight ? 'rgba(0,0,0,0.95)' : 'rgba(255,255,255,0.95)',
-    dotDim: isLight ? 'rgba(50,50,50,0.5)' : 'rgba(200,200,200,0.5)',
-    bg: isLight ? '#e6e6e6' : '#070707',
-    cyan: isLight ? 'rgba(0, 139, 155, 0.4)' : 'rgba(0, 229, 255, 0.4)',
-    cyanBright: isLight ? 'rgba(0, 139, 155, 0.8)' : 'rgba(0, 229, 255, 0.8)'
-  };
-}
-
-const LINE_ALPHA_BRIGHT = 0.55;
-const LINE_ALPHA_DIM = 0.18;
-
-function rand(min, max) { return Math.random() * (max - min) + min; }
-function randInt(min, max) { return Math.floor(rand(min, max)); }
-function pick(arr) { return arr[randInt(0, arr.length)]; }
-
-const DIRS = [[1,0],[-1,0],[0,1],[0,-1]];
-
-class Circuit {
-  constructor() { this.reset(); }
-
+class Star {
+  constructor(index) { 
+    this.index = index;
+    this.reset(); 
+  }
   reset() {
-    this.x = rand(0, W);
-    this.y = rand(0, H);
-    this.segments = [];
-    this.buildPath();
-    this.progress = 0;
-    this.speed = rand(0.3, 1.1);
-    this.totalLen = this.segments.reduce((s, seg) => s + seg.len, 0);
-    this.drawn = 0;
-    this.alpha = rand(LINE_ALPHA_DIM, LINE_ALPHA_BRIGHT);
-    this.glowing = Math.random() > 0.6;
-    this.age = 0;
-    this.maxAge = rand(180, 400);
-    this.fadeIn = 30;
-    this.fadeOut = 50;
-    this.dots = [];
-    this.buildDots();
+    this.x = Math.random() * W;
+    this.y = Math.random() * H;
+    this.size = Math.random() * 1.5;
+    this.opacity = Math.random();
+    this.twinkleSpeed = 0.005 + Math.random() * 0.015;
+    this.direction = Math.random() > 0.5 ? 1 : -1;
   }
-
-  buildPath() {
-    let x = this.x, y = this.y;
-    const count = randInt(3, 7);
-    for (let i = 0; i < count; i++) {
-      const dir = pick(DIRS);
-      let len = dir[0] !== 0 ? rand(40, 160) : rand(20, 80);
-      const nx = x + dir[0] * len;
-      const ny = y + dir[1] * len;
-      this.segments.push({ x1: x, y1: y, x2: nx, y2: ny, len });
-      if (i < count - 1 && Math.random() > 0.4) {
-        const cornerDir = pick(DIRS.filter(d => d[0] !== dir[0] || d[1] !== dir[1]));
-        const clen = rand(15, 60);
-        const cx2 = nx + cornerDir[0] * clen;
-        const cy2 = ny + cornerDir[1] * clen;
-        this.segments.push({ x1: nx, y1: ny, x2: cx2, y2: cy2, len: clen });
-        x = cx2; y = cy2;
-      } else {
-        x = nx; y = ny;
-      }
+  update() {
+    const isLight = document.body.classList.contains('light-mode');
+    // Lowered minOpacity to 0.1 for more "obvious" dimming contrast
+    const minOpacity = isLight ? 0.1 : 0.2; 
+    // Sped up twinkling slightly to make the pulse more visible
+    const speedMult = isLight ? 1.5 : 1;
+    
+    this.opacity += this.twinkleSpeed * this.direction * speedMult;
+    if (this.opacity > 1) {
+      this.opacity = 1;
+      this.direction = -1;
+    } else if (this.opacity < minOpacity) {
+      this.opacity = minOpacity;
+      this.direction = 1;
     }
   }
-
-  buildDots() {
-    this.dots.push({ x: this.x, y: this.y, r: rand(2, 4), bright: this.glowing });
-    for (const seg of this.segments) {
-      if (Math.random() > 0.5)
-        this.dots.push({ x: seg.x2, y: seg.y2, r: rand(1.5, 3.5), bright: Math.random() > 0.5 });
-    }
-  }
-
   draw() {
-    const colors = getThemeColors();
-    this.age++;
-    const lifeFrac = Math.min(1, Math.min(this.age / this.fadeIn, (this.maxAge - this.age) / this.fadeOut));
-    if (lifeFrac <= 0) return false;
+    const isLight = document.body.classList.contains('light-mode');
+    
+    // In dark mode, we only show the first 150 stars to keep it "okay" as requested
+    if (!isLight && this.index > 150) return;
 
-    this.drawn = Math.min(this.totalLen, this.drawn + this.speed * lifeFrac * 2.5);
-    const a = this.alpha * lifeFrac;
-
-    ctx.save();
-    ctx.globalAlpha = a;
-    ctx.strokeStyle = colors.line;
-    ctx.lineWidth = 0.8;
-    ctx.lineCap = 'round';
-
-    if (this.glowing) {
-      ctx.shadowColor = colors.cyan;
-      ctx.shadowBlur = 6;
-    }
-
-    let remaining = this.drawn;
-    for (const seg of this.segments) {
-      if (remaining <= 0) break;
-      const frac = Math.min(1, remaining / seg.len);
-      ctx.beginPath();
-      ctx.moveTo(seg.x1, seg.y1);
-      ctx.lineTo(seg.x1 + (seg.x2 - seg.x1) * frac, seg.y1 + (seg.y2 - seg.y1) * frac);
-      ctx.stroke();
-      remaining -= seg.len;
-    }
-    ctx.restore();
-
-    // Draw dots
-    let distSoFar = 0;
-    for (const dot of this.dots) {
-      if (this.drawn < distSoFar) continue;
-      ctx.save();
-      ctx.globalAlpha = a;
-      if (dot.bright) {
-        ctx.shadowColor = colors.cyanBright;
-        ctx.shadowBlur = 10;
-        ctx.fillStyle = colors.dotBright;
-      } else {
-        ctx.fillStyle = colors.dotDim;
-      }
-      ctx.beginPath();
-      ctx.arc(dot.x, dot.y, dot.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-      distSoFar += 40;
-    }
-
-    return this.age < this.maxAge;
+    ctx.fillStyle = isLight ? `rgba(0,0,0,${this.opacity})` : `rgba(255,255,255,${this.opacity})`;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+    ctx.fill();
   }
 }
 
-let circuits = [];
-for (let i = 0; i < 20; i++) {
-  const c = new Circuit();
-  c.age = randInt(0, c.maxAge);
-  c.drawn = c.totalLen * (c.age / c.maxAge);
-  circuits.push(c);
+let stars = [];
+function initStars() {
+  stars = [];
+  // Increased to 350 for a dense light mode field
+  for (let i = 0; i < 350; i++) stars.push(new Star(i));
+}
+
+if (canvas) {
+  initStars();
+  window.addEventListener('resize', () => {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    W = canvas.width;
+    H = canvas.height;
+    initStars();
+  });
 }
 
 function loop() {
-  const colors = getThemeColors();
-  ctx.fillStyle = colors.bg;
-  ctx.fillRect(0, 0, W, H);
-  circuits = circuits.filter(c => c.draw());
-  while (circuits.length < 30) circuits.push(new Circuit());
+  if (!ctx) return;
+  ctx.clearRect(0, 0, W, H);
+  stars.forEach(star => {
+    star.update();
+    star.draw();
+  });
   requestAnimationFrame(loop);
 }
 if (canvas) requestAnimationFrame(loop);
@@ -352,7 +275,7 @@ function initRecoveryModal() {
           if (emailInput) emailInput.focus();
         }, 100);
       } catch (e) {
-        err.innerText = 'ERROR: BACKEND_UNAVAILABLE';
+        err.innerText = 'ERROR: NETWORK_ERROR';
         next1.disabled = false;
         next1.innerText = 'NEXT';
       }
@@ -404,7 +327,7 @@ function initRecoveryModal() {
           if (firstDigit) firstDigit.focus();
         }, 100);
       } catch (e) {
-        err.innerText = 'ERROR: BACKEND_UNAVAILABLE';
+        err.innerText = 'ERROR: NETWORK_ERROR';
         next2.disabled = false;
         next2.innerText = 'SEND CODE';
       }
@@ -478,7 +401,7 @@ function initRecoveryModal() {
           if (newPwInput) newPwInput.focus();
         }, 100);
       } catch (e) {
-        err.innerText = 'ERROR: BACKEND_UNAVAILABLE';
+        err.innerText = 'ERROR: NETWORK_ERROR';
         next3.disabled = false;
         next3.innerText = 'VERIFY CODE';
       }
@@ -526,7 +449,7 @@ function initRecoveryModal() {
         next4.innerText = 'RESET PASSWORD';
         showStep(5);
       } catch (e) {
-        err.innerText = 'ERROR: BACKEND_UNAVAILABLE';
+        err.innerText = 'ERROR: NETWORK_ERROR';
         next4.disabled = false;
         next4.innerText = 'RESET PASSWORD';
       }
@@ -551,6 +474,7 @@ initRecoveryModal();
   const closeAccessModal = document.getElementById('close-access-modal');
   const accessModalTitle = document.getElementById('access-modal-title');
   const accessModalMessage = document.getElementById('access-modal-message');
+  const accessModalIcon = document.getElementById('access-modal-icon');
   const accessPasswordInput = document.getElementById('access-password-input');
   const accessModalError = document.getElementById('access-modal-error');
   const submitAccessBtn = document.getElementById('submit-access-btn');
@@ -605,21 +529,27 @@ initRecoveryModal();
       pendingLockerExists = body.exists;
 
       if (pendingLockerExists) {
-        accessModalTitle.innerText = 'VERIFY_ACCESS';
-        accessModalMessage.innerText = `Locker "${name}" exists. Enter your password to unlock it.`;
+        if (accessModalIcon) accessModalIcon.style.display = 'none';
+        accessModalTitle.innerText = 'UNLOCK LOCKER';
+        accessModalMessage.innerText = `Welcome back. Enter your password to access "${name}".`;
+        accessPasswordInput.placeholder = 'Password';
         submitAccessBtn.innerText = 'UNLOCK';
       } else {
-        accessModalTitle.innerText = 'CREATE_LOCKER';
-        accessModalMessage.innerText = `Locker "${name}" has not been used. Enter a password to create it.`;
-        submitAccessBtn.innerText = 'CREATE';
+        if (accessModalIcon) accessModalIcon.style.display = 'flex';
+        accessModalTitle.innerText = 'NEW LOCKER';
+        accessModalMessage.innerText = `"${name}" hasn't been used yet. Enter a PIN or password to create your private locker.`;
+        accessPasswordInput.placeholder = 'Create a PIN or password';
+        submitAccessBtn.innerText = 'CREATE LOCKER';
       }
       showAccessModal();
     } catch (err) {
       // Backend unavailable — show modal in create mode as fallback
       pendingLockerExists = false;
-      accessModalTitle.innerText = 'CREATE_LOCKER';
-      accessModalMessage.innerText = `Enter a password to initialize locker "${name}".`;
-      submitAccessBtn.innerText = 'CREATE';
+      if (accessModalIcon) accessModalIcon.style.display = 'flex';
+      accessModalTitle.innerText = 'NEW LOCKER';
+      accessModalMessage.innerText = `"${name}" hasn't been used yet. Enter a PIN or password to create your private locker.`;
+      accessPasswordInput.placeholder = 'Create a PIN or password';
+      submitAccessBtn.innerText = 'CREATE LOCKER';
       showAccessModal();
     }
   });
@@ -634,10 +564,11 @@ initRecoveryModal();
     submitAccessBtn.disabled = true;
     submitAccessBtn.innerText = 'PROCESSING...';
 
+    let res;
     try {
       if (pendingLockerExists) {
         // Open existing locker
-        const res = await fetch(apiUrl('/api/locker/open'), {
+        res = await fetch(apiUrl('/api/locker/open'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name: pendingLockerName, password })
@@ -678,7 +609,7 @@ initRecoveryModal();
         }
       } else {
         // Create new locker
-        const res = await fetch(apiUrl('/api/locker/create'), {
+        res = await fetch(apiUrl('/api/locker/create'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name: pendingLockerName, password })
@@ -696,9 +627,15 @@ initRecoveryModal();
         }
       }
 
+      const resBody = await res.json().catch(() => ({}));
+      const lkToken = (resBody.lockerToken || '').trim();
+
       // Success — save to recent vaults and redirect
       try {
         sessionStorage.setItem(`droplock.lockerPassword:${pendingLockerName}`, password);
+        if (lkToken) {
+          sessionStorage.setItem(`droplock.lockerToken:${pendingLockerName}`, lkToken);
+        }
       } catch (e) {}
       saveToRecentVaults(pendingLockerName);
       
@@ -708,9 +645,9 @@ initRecoveryModal();
         window.location.href = `locker.html?name=${encodeURIComponent(pendingLockerName)}`;
       }, 200);
     } catch (err) {
-      showError('ERROR: BACKEND_UNAVAILABLE');
+      showError('ERROR: NETWORK_ERROR');
       submitAccessBtn.disabled = false;
-      submitAccessBtn.innerText = pendingLockerExists ? 'UNLOCK' : 'CREATE';
+      submitAccessBtn.innerText = pendingLockerExists ? 'UNLOCK' : 'CREATE LOCKER';
     }
   });
 
@@ -754,6 +691,15 @@ initRecoveryModal();
     }
   }
 
+  function removeFromRecentVaults(name) {
+    try {
+      const key = 'droplock.recentVaults';
+      let vaults = JSON.parse(localStorage.getItem(key) || '[]');
+      vaults = vaults.filter(v => v !== name);
+      localStorage.setItem(key, JSON.stringify(vaults));
+    } catch (e) {}
+  }
+
   function renderRecentVaults() {
     const vaults = getRecentVaults();
     recentList.innerHTML = '';
@@ -765,15 +711,14 @@ initRecoveryModal();
 
     recentEmpty.style.display = 'none';
     vaults.forEach(name => {
+      const row = document.createElement('div');
+      row.className = 'recent-vault-row';
+
       const btn = document.createElement('button');
-      btn.className = 'btn-outline';
-      btn.style.textAlign = 'left';
-      btn.style.padding = '10px 16px';
-      btn.style.fontSize = '0.85rem';
+      btn.className = 'btn-outline recent-vault-btn';
       btn.innerText = name;
       btn.addEventListener('click', () => {
         recentModal.classList.remove('active');
-        // Put the name into the locker input and trigger the access flow
         const lockerNameInput = document.getElementById('locker-name-input');
         const accessBtn = document.getElementById('access-locker-btn');
         if (lockerNameInput && accessBtn) {
@@ -781,7 +726,20 @@ initRecoveryModal();
           accessBtn.click();
         }
       });
-      recentList.appendChild(btn);
+
+      const removeBtn = document.createElement('button');
+      removeBtn.className = 'recent-vault-remove';
+      removeBtn.title = 'Remove from list';
+      removeBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+      removeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        removeFromRecentVaults(name);
+        renderRecentVaults();
+      });
+
+      row.appendChild(btn);
+      row.appendChild(removeBtn);
+      recentList.appendChild(row);
     });
   }
 
@@ -844,8 +802,7 @@ if (myDeviceNameEls.length) {
   });
 }
 
-// Use explicitly set URL or default to the separated backend running on port 8080
-const API_BASE_URL = window.__DROPLOCK_API_BASE_URL || 'http://localhost:8080';
+const API_BASE_URL = window.__DROPLOCK_API_BASE_URL || 'https://droplock-backend-vesm.onrender.com';
 const SESSION_ID_STORAGE_KEY = 'droplock.sessionId';
 
 function generateSessionId() {
@@ -1116,12 +1073,14 @@ const encGenerateError = document.getElementById('enc-generate-error');
 const encCodeDisplayWrap = document.getElementById('enc-code-display-wrap');
 const encGeneratedCode = document.getElementById('enc-generated-code');
 const encCopyBtn = document.getElementById('enc-copy-btn');
+const encLoading = document.getElementById('enc-loading');
 
 const encReceiveInput = document.getElementById('enc-receive-input');
 const encReceiveBtn = document.getElementById('enc-receive-btn');
 const encReceiveError = document.getElementById('enc-receive-error');
 const encIncomingContainer = document.getElementById('enc-incoming-container');
 const encIncomingList = document.getElementById('enc-incoming-list');
+const encRecvLoading = document.getElementById('enc-recv-loading');
 
 let stagedFiles = [];
 let encStagedFiles = [];
@@ -1223,6 +1182,24 @@ function downloadIncomingFile(transferId, fileId) {
   anchor.remove();
 }
 
+async function deleteIncomingFile(transferId, fileId) {
+  try {
+    const params = new URLSearchParams({
+      sessionId: mySessionId,
+      transferId,
+      fileId
+    });
+    const res = await fetch(apiUrl(`/api/transfers/inbox?${params.toString()}`), { method: 'DELETE' });
+    if (!res.ok) {
+      throw new Error(`delete failed (${res.status})`);
+    }
+    inboxFingerprint = '';
+    await refreshInbox();
+  } catch (err) {
+    console.error('Failed to delete incoming file', err);
+  }
+}
+
 function renderIncomingTransfers(transfers) {
   if (!incomingTransfersEl || !incomingTransfersEmptyEl) return;
 
@@ -1253,12 +1230,24 @@ function renderIncomingTransfers(transfers) {
       row.className = 'incoming-file';
       row.innerHTML = `<div class="incoming-file-name">${file.name}</div>`;
 
+      const actions = document.createElement('div');
+      actions.className = 'incoming-file-actions';
+
       const downloadBtn = document.createElement('button');
       downloadBtn.className = 'incoming-file-download';
       downloadBtn.type = 'button';
       downloadBtn.innerText = 'DOWNLOAD';
       downloadBtn.addEventListener('click', () => downloadIncomingFile(transfer.transferId, file.id));
-      row.appendChild(downloadBtn);
+
+      const deleteBtn = document.createElement('button');
+      deleteBtn.className = 'incoming-file-delete';
+      deleteBtn.type = 'button';
+      deleteBtn.innerText = 'DELETE';
+      deleteBtn.addEventListener('click', () => deleteIncomingFile(transfer.transferId, file.id));
+
+      actions.appendChild(downloadBtn);
+      actions.appendChild(deleteBtn);
+      row.appendChild(actions);
       fileList.appendChild(row);
     });
 
@@ -1308,10 +1297,34 @@ function startInboxLoop() {
   }
   if (encCopyBtn) {
     encCopyBtn.addEventListener('click', () => {
-      navigator.clipboard.writeText(encGeneratedCode.innerText).then(() => {
-        encCopyBtn.innerHTML = '<i class="fas fa-check"></i>';
-        setTimeout(() => encCopyBtn.innerHTML = '<i class="far fa-copy"></i>', 2000);
-      });
+      const code = encGeneratedCode ? encGeneratedCode.innerText : '';
+      navigator.clipboard.writeText(code).then(() => {
+        encCopyBtn.classList.add('copied');
+        encCopyBtn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+        setTimeout(() => {
+          encCopyBtn.classList.remove('copied');
+          encCopyBtn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+        }, 2000);
+      }).catch(() => {});
+    });
+  }
+
+  // Reset send panel
+  const ctSendReset = document.getElementById('ct-send-reset-btn');
+  if (ctSendReset) {
+    ctSendReset.addEventListener('click', resetSendPanel);
+  }
+
+  // Reset receive panel
+  const ctRecvReset = document.getElementById('ct-recv-reset-btn');
+  if (ctRecvReset) {
+    ctRecvReset.addEventListener('click', resetReceivePanel);
+  }
+
+  // Auto-uppercase code input
+  if (encReceiveInput) {
+    encReceiveInput.addEventListener('input', () => {
+      encReceiveInput.value = encReceiveInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
     });
   }
 
@@ -1320,7 +1333,7 @@ function startInboxLoop() {
     encReceiveBtn.addEventListener('click', retrieveEncryptedFiles);
   }
   if (encReceiveInput) {
-    encReceiveInput.addEventListener('keypress', (e) => {
+    encReceiveInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') retrieveEncryptedFiles();
     });
   }
@@ -1362,6 +1375,11 @@ function setupEncryptedUpload() {
   if (!encDropZone || !encFileInput || !encUploadBtn) return;
 
   encUploadBtn.addEventListener('click', () => encFileInput.click());
+  // Clicking the dropzone background also opens picker
+  encDropZone.addEventListener('click', (e) => {
+    if (e.target === encUploadBtn || encUploadBtn.contains(e.target)) return;
+    encFileInput.click();
+  });
 
   encFileInput.addEventListener('change', (e) => {
     if (e.target.files.length > 0) handleEncryptedFiles(Array.from(e.target.files));
@@ -1397,8 +1415,7 @@ function handleEncryptedFiles(files) {
   
   if (encStagedFiles.length > 0) {
     if (encGenerateBtn) {
-      encGenerateBtn.innerText = 'GENERATE CODE & STAGE FILES';
-      encCodeDisplayWrap.classList.add('is-hidden');
+      encCodeDisplayWrap && encCodeDisplayWrap.classList.add('is-hidden');
     }
   }
 }
@@ -1410,27 +1427,25 @@ function renderEncryptedStagedFiles() {
   
   encStagedFiles.forEach((file, index) => {
     const item = document.createElement('div');
-    item.className = 'staged-file-item';
+    item.className = 'ct-staged-item';
     item.innerHTML = `
-      <div class="staged-file-info">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-        <span>
-          <div class="staged-file-name">${file.name}</div>
-          <div class="staged-file-size">${formatBytes(file.size)}</div>
-        </span>
+      <div class="ct-staged-info">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <span class="ct-staged-name" title="${file.name}">${file.name}</span>
+        <span class="ct-staged-size">${formatBytes(file.size)}</span>
       </div>
-      <button class="staged-file-remove" data-index="${index}" title="Remove file">
-        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      <button class="ct-staged-remove" data-index="${index}" title="Remove">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     `;
 
-    item.querySelector('.staged-file-remove').addEventListener('click', (event) => {
+    item.querySelector('.ct-staged-remove').addEventListener('click', (event) => {
       const idx = parseInt(event.currentTarget.getAttribute('data-index'));
       encStagedFiles.splice(idx, 1);
       renderEncryptedStagedFiles();
-      if (encStagedFiles.length === 0) {
-        encGenerateBtn.innerText = 'GENERATE CODE';
-        encCodeDisplayWrap.classList.add('is-hidden');
+      if (encStagedFiles.length === 0 && encGenerateBtn) {
+        encGenerateBtn.classList.remove('is-hidden');
+        encCodeDisplayWrap && encCodeDisplayWrap.classList.add('is-hidden');
       }
     });
 
@@ -1443,16 +1458,16 @@ async function generateEncryptedCode() {
 
   if (encStagedFiles.length === 0) {
     if (encGenerateError) {
-      encGenerateError.innerText = 'PLEASE UPLOAD AT LEAST ONE FILE BEFORE GENERATING A CODE.';
-      encGenerateError.style.color = '#ff4a4a';
+      encGenerateError.innerText = 'Please add at least one file before generating a code.';
     }
     return;
   }
   
   if (!mySessionId) return;
 
-  encGenerateBtn.disabled = true;
-  encGenerateBtn.innerText = 'GENERATING CODE...';
+  // Show loading state
+  if (encGenerateBtn) { encGenerateBtn.classList.add('is-hidden'); }
+  if (encLoading) { encLoading.classList.remove('is-hidden'); }
 
   const formData = new FormData();
   formData.append('senderSession', mySessionId);
@@ -1467,92 +1482,159 @@ async function generateEncryptedCode() {
     if (!res.ok) throw new Error(`Upload failed: ${await res.text()}`);
 
     const result = await res.json();
-    
-    encGeneratedCode.innerText = result.code;
-    encGenerateBtn.classList.add('is-hidden');
-    encCodeDisplayWrap.classList.remove('is-hidden');
 
-    // Make inputs read-only essentially
-    encUploadBtn.disabled = true;
+    // Hide loading, show code
+    if (encLoading) encLoading.classList.add('is-hidden');
+    if (encGeneratedCode) encGeneratedCode.innerText = result.code;
+    if (encCodeDisplayWrap) encCodeDisplayWrap.classList.remove('is-hidden');
+
+    // Lock the dropzone
+    if (encDropZone) encDropZone.style.pointerEvents = 'none';
+    if (encUploadBtn) encUploadBtn.disabled = true;
     encStagedFiles = [];
-    document.querySelectorAll('#enc-staged-container .staged-file-remove').forEach(btn => btn.style.display = 'none');
+    if (encStagedContainer) encStagedContainer.innerHTML = '';
+
+    // Restart expiry bar animation
+    const bar = document.getElementById('ct-expiry-bar');
+    if (bar) {
+      bar.style.animation = 'none';
+      bar.offsetHeight; // reflow
+      bar.style.animation = '';
+    }
     
   } catch (error) {
-    console.error('Error generating encrypted code:', error);
-    encGenerateBtn.disabled = false;
-    encGenerateBtn.innerText = 'ERROR (TRY AGAIN)';
+    console.error('Error generating transfer code:', error);
+    if (encLoading) encLoading.classList.add('is-hidden');
+    if (encGenerateBtn) {
+      encGenerateBtn.classList.remove('is-hidden');
+      encGenerateBtn.disabled = false;
+    }
+    if (encGenerateError) encGenerateError.innerText = 'Upload failed. Please try again.';
   }
 }
 
+function resetSendPanel() {
+  encStagedFiles = [];
+  if (encStagedContainer) encStagedContainer.innerHTML = '';
+  if (encCodeDisplayWrap) encCodeDisplayWrap.classList.add('is-hidden');
+  if (encGenerateBtn) encGenerateBtn.classList.remove('is-hidden');
+  if (encGenerateBtn) encGenerateBtn.disabled = false;
+  if (encGenerateError) encGenerateError.innerText = '';
+  if (encLoading) encLoading.classList.add('is-hidden');
+  if (encDropZone) encDropZone.style.pointerEvents = '';
+  if (encUploadBtn) encUploadBtn.disabled = false;
+  if (encFileInput) encFileInput.value = '';
+}
+
 async function retrieveEncryptedFiles() {
-  if (!encReceiveInput || encReceiveInput.value.trim().length !== 8) {
-    encReceiveError.innerText = 'PLEASE ENTER A VALID 8-CHARACTER CODE.';
+  if (!encReceiveInput) return;
+  const code = encReceiveInput.value.trim().toUpperCase();
+
+  if (code.length !== 8) {
+    if (encReceiveError) encReceiveError.innerText = 'Please enter a valid 8-character code.';
     return;
   }
   
-  encReceiveError.innerText = '';
-  encReceiveBtn.disabled = true;
-  encReceiveBtn.innerText = 'VERIFYING...';
-  
-  const code = encReceiveInput.value.trim().toUpperCase();
+  if (encReceiveError) encReceiveError.innerText = '';
+  if (encReceiveBtn) encReceiveBtn.disabled = true;
+  if (encRecvLoading) encRecvLoading.classList.remove('is-hidden');
 
   try {
     const res = await fetch(apiUrl(`/api/transfers/encrypted/check?code=${encodeURIComponent(code)}`));
-    
+    if (encRecvLoading) encRecvLoading.classList.add('is-hidden');
+
     if (!res.ok) {
-      encReceiveError.innerText = 'INVALID OR EXPIRED CODE.';
-      encReceiveBtn.disabled = false;
-      encReceiveBtn.innerText = 'RETRIEVE';
+      if (res.status === 404) {
+        if (encReceiveError) encReceiveError.innerText = 'Code not found or has expired.';
+      } else {
+        if (encReceiveError) encReceiveError.innerText = `Error ${res.status}. Please try again.`;
+      }
+      if (encReceiveBtn) encReceiveBtn.disabled = false;
       return;
     }
 
     const data = await res.json();
-    
+
     if (data.senderId === mySessionId) {
-       encReceiveError.innerText = 'YOU CANNOT RETRIEVE YOUR OWN FILES.';
-       encReceiveBtn.disabled = false;
-       encReceiveBtn.innerText = 'RETRIEVE';
-       return;
+      if (encReceiveError) encReceiveError.innerText = 'This is your own transfer code.';
+      if (encReceiveBtn) encReceiveBtn.disabled = false;
+      return;
     }
 
-    encReceiveBtn.innerText = 'DECRYPTED!';
-    encReceiveBtn.style.color = 'var(--cyan)';
-    encReceiveBtn.style.borderColor = 'var(--cyan)';
-    encReceiveInput.disabled = true;
-    
+    if (encReceiveInput) encReceiveInput.disabled = true;
+    if (encReceiveBtn) encReceiveBtn.disabled = true;
     renderEncryptedIncomingList(code, data.files);
 
   } catch (err) {
-    console.error('Error retrieving encrypted transfer:', err);
-    encReceiveError.innerText = 'CONNECTION ERROR.';
-    encReceiveBtn.disabled = false;
-    encReceiveBtn.innerText = 'RETRIEVE';
+    console.error('Error retrieving transfer:', err);
+    if (encRecvLoading) encRecvLoading.classList.add('is-hidden');
+    if (encReceiveError) encReceiveError.innerText = 'Connection error. Please try again.';
+    if (encReceiveBtn) encReceiveBtn.disabled = false;
   }
 }
 
+function resetReceivePanel() {
+  if (encReceiveInput) { encReceiveInput.value = ''; encReceiveInput.disabled = false; }
+  if (encReceiveBtn) encReceiveBtn.disabled = false;
+  if (encReceiveError) encReceiveError.innerText = '';
+  if (encRecvLoading) encRecvLoading.classList.add('is-hidden');
+  if (encIncomingContainer) encIncomingContainer.classList.add('is-hidden');
+  if (encIncomingList) encIncomingList.innerHTML = '';
+}
+
 function renderEncryptedIncomingList(code, files) {
+  if (!encIncomingContainer || !encIncomingList) return;
   encIncomingContainer.classList.remove('is-hidden');
   encIncomingList.innerHTML = '';
   
   files.forEach(file => {
     const fileEl = document.createElement('div');
-    fileEl.className = 'incoming-file';
+    fileEl.className = 'ct-incoming-file';
     fileEl.innerHTML = `
-      <div class="incoming-file-name">
-        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 6px; vertical-align: text-bottom;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-        ${file.name} <span style="opacity:0.5; margin-left:8px;">[${formatBytes(file.size)}]</span>
+      <div class="ct-incoming-name">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <span class="ct-incoming-name-text" title="${file.name}">${file.name}</span>
+        <span class="ct-incoming-size">${formatBytes(file.size)}</span>
       </div>
-      <button class="incoming-file-download btn-enc-dl" data-code="${code}" data-fileid="${file.id}">DOWNLOAD</button>
+      <button class="ct-dl-btn" data-code="${code}" data-fileid="${file.id}" data-filename="${file.name}">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Download
+      </button>
     `;
     encIncomingList.appendChild(fileEl);
   });
   
-  document.querySelectorAll('.btn-enc-dl').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      const fetchCode = e.target.getAttribute('data-code');
-      const fetchFileId = e.target.getAttribute('data-fileid');
+  encIncomingList.querySelectorAll('.ct-dl-btn').forEach(btn => {
+    btn.addEventListener('click', async (e) => {
+      const fetchCode = btn.getAttribute('data-code');
+      const fetchFileId = btn.getAttribute('data-fileid');
+      const fileName = btn.getAttribute('data-filename') || 'download';
       const dlUrl = apiUrl(`/api/transfers/encrypted/download?code=${encodeURIComponent(fetchCode)}&fileId=${encodeURIComponent(fetchFileId)}`);
-      window.open(dlUrl, '_blank');
+
+      btn.disabled = true;
+      const origHTML = btn.innerHTML;
+      btn.innerHTML = '<div class="ct-spinner" style="width:13px;height:13px;margin:0;"></div> Downloading…';
+
+      try {
+        const res = await fetch(dlUrl);
+        if (!res.ok) throw new Error(`Server error ${res.status}`);
+        const blob = await res.blob();
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+        btn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> Downloaded';
+        btn.style.color = 'var(--teal)';
+        btn.style.borderColor = 'var(--teal)';
+      } catch (err) {
+        alert('Download failed: ' + err.message + '\n\nThe server may be waking up — please try again.');
+        btn.disabled = false;
+        btn.innerHTML = origHTML;
+      }
     });
   });
 }
@@ -1600,6 +1682,7 @@ function applySelectedDevice(device) {
     selectedDevice = device;
     if (selectedDeviceNameEl) selectedDeviceNameEl.innerText = device.deviceName;
     if (transferTargetPanel) transferTargetPanel.classList.remove('is-hidden');
+    // Transfer only enabled if files are staged
     if (transferStartBtn) transferStartBtn.disabled = stagedFiles.length === 0;
     showScanButtonIfReady();
     updateStepIndicator();
@@ -1620,14 +1703,34 @@ function showFilesStaged(files) {
     }
 
     uploadProgressWrap.classList.remove('is-hidden');
-    uploadProgressBar.style.width = '100%';
-    uploadProgressText.innerText = `${files.length} FILE${files.length > 1 ? 'S' : ''} STAGED`;
+    uploadProgressBar.style.width = '0%';
+    uploadProgressText.innerText = `PREPARING ${files.length} FILE${files.length > 1 ? 'S' : ''}...`;
 
     return new Promise(resolve => {
-      setTimeout(() => {
-        uploadProgressWrap.classList.add('is-hidden');
-        resolve();
-      }, 350);
+      let progress = 0;
+      // Calculate a dynamic duration based on file count and size (fake but feels accurate)
+      const totalSize = files.reduce((acc, f) => acc + (f.size || 0), 0);
+      const duration = Math.min(1200, Math.max(600, (totalSize / 50000) + (files.length * 50))); 
+      
+      const intervalTime = 30;
+      const increment = 100 / (duration / intervalTime);
+
+      const timer = setInterval(() => {
+        progress += increment;
+        if (progress >= 100) {
+          progress = 100;
+          uploadProgressBar.style.width = '100%';
+          uploadProgressText.innerText = `${files.length} FILE${files.length > 1 ? 'S' : ''} LOADED INTO VAULT`;
+          clearInterval(timer);
+          setTimeout(() => {
+            uploadProgressWrap.classList.add('is-hidden');
+            resolve();
+          }, 600);
+        } else {
+          uploadProgressBar.style.width = progress + '%';
+          uploadProgressText.innerText = `STAGING: ${Math.round(progress)}%`;
+        }
+      }, intervalTime);
     });
 }
 
@@ -1656,27 +1759,20 @@ function renderStagedFiles() {
     
     stagedFiles.forEach((file, index) => {
         const item = document.createElement('div');
-        item.className = 'staged-file-item';
+        item.className = 'file-item';
         
-        // Conditional send button (only if > 1 file staged)
-        const sendBtnHtml = stagedFiles.length > 1 
-            ? `<button class="staged-file-send" data-index="${index}">SEND</button>` 
-            : '';
-
         item.innerHTML = `
-            <div class="staged-file-info">
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--cyan)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
-              <div>
-                 <div class="staged-file-name">${file.name}</div>
-                 <div class="staged-file-size">${formatBytes(file.size)}</div>
+              <div class="file-icon-box">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
               </div>
-            </div>
-            <div class="staged-file-actions">
-              ${sendBtnHtml}
-              <button class="staged-file-remove" data-index="${index}">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-              </button>
-            </div>
+              <div class="file-info">
+                <span class="file-name">${file.name}</span>
+                <span class="file-meta">${formatBytes(file.size)}</span>
+              </div>
+              <div class="file-actions">
+                <button class="file-action-btn download-staged" data-index="${index}" title="Download"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+                <button class="file-action-btn delete staged-file-remove" data-index="${index}" title="Delete"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button>
+              </div>
         `;
         stagedContainer.appendChild(item);
     });
@@ -1689,6 +1785,23 @@ function renderStagedFiles() {
             transferStartBtn.innerText = stagedFiles.length > 1 ? 'TRANSFER_ALL' : 'TRANSFER';
         }
     }
+
+    // Handle downloads
+    const downloadBtns = stagedContainer.querySelectorAll('.download-staged');
+    downloadBtns.forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            const idx = parseInt(e.currentTarget.getAttribute('data-index'));
+            const file = stagedFiles[idx];
+            const url = URL.createObjectURL(file);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = file.name;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        });
+    });
 
     // Handle removes
     const removeBtns = stagedContainer.querySelectorAll('.staged-file-remove');
@@ -1719,20 +1832,6 @@ function renderStagedFiles() {
         if (stagedFiles.length > 0) transferCancelBtn.classList.remove('is-hidden');
         else transferCancelBtn.classList.add('is-hidden');
     }
-
-    // Handle single send
-    const sendBtns = stagedContainer.querySelectorAll('.staged-file-send');
-    sendBtns.forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            if (!selectedDevice) {
-                alert('ERROR: Please select a target device first.');
-                return;
-            }
-            const idx = parseInt(e.currentTarget.getAttribute('data-index'));
-            const file = stagedFiles[idx];
-            startTransfer([file]);
-        });
-    });
 }
 
 if (uploadBtn && fileInput && dropZone) {
@@ -1910,7 +2009,9 @@ const radarUsersGroup = document.getElementById('radar-users');
 const radarSearchInput = document.getElementById('radar-search-input');
 const radarSearchBtn = document.getElementById('radar-search-btn');
 const radarSearchResults = document.getElementById('radar-search-results');
-const MAX_RADAR_USERS = 15;
+const radarListWrap = document.getElementById('radar-list-fallback');
+const radarListItems = document.getElementById('radar-list-items');
+const MAX_RADAR_USERS = 5;
 let discoverablePeers = [];
 
 function setScanStatus(text) {
@@ -1919,43 +2020,50 @@ function setScanStatus(text) {
   }
 }
 
-function renderRadarSearchResults(matches, emptyText = 'NO_MATCHING_DEVICES') {
-  if (!radarSearchResults) return;
+function selectRadarDevice(device) {
+  applySelectedDevice(device);
+  setScanStatus(`SELECTED_DEVICE: ${device.deviceName}`);
+}
 
-  radarSearchResults.innerHTML = '';
+function renderRadarDeviceList(devices, emptyText = 'NO_ONLINE_DEVICES_FOUND') {
+  if (!radarListWrap || !radarListItems) return;
 
-  if (matches.length === 0) {
-    const empty = document.createElement('div');
-    empty.className = 'radar-search-empty';
-    empty.innerText = emptyText;
-    radarSearchResults.appendChild(empty);
-    radarSearchResults.classList.remove('is-hidden');
+  radarListItems.innerHTML = '';
+
+  if (devices.length === 0) {
+    radarListItems.innerHTML = '';
+    radarListWrap.classList.add('is-hidden');
     return;
   }
 
-  matches.forEach(device => {
+  devices.forEach(device => {
     const item = document.createElement('button');
     item.type = 'button';
-    item.className = 'radar-search-result';
+    item.className = 'radar-list-item';
     item.innerText = device.deviceName;
-    item.addEventListener('click', () => {
-      applySelectedDevice(device);
-      stopScan();
-    });
-    radarSearchResults.appendChild(item);
+    item.addEventListener('click', () => selectRadarDevice(device));
+    radarListItems.appendChild(item);
   });
 
-  radarSearchResults.classList.remove('is-hidden');
+  radarListWrap.classList.remove('is-hidden');
+}
+
+function renderRadarSearchResults(matches, emptyText = 'NO_MATCHING_DEVICES') {
+  renderRadarDeviceList(matches, emptyText);
 }
 
 function searchRadarDevices() {
   const query = radarSearchInput ? radarSearchInput.value.trim().toLowerCase() : '';
+  const radarVisualWrapper = document.querySelector('.radar-visual-wrapper');
 
   if (!query) {
-    renderRadarSearchResults(discoverablePeers.slice(0, 8), discoverablePeers.length ? 'TYPE_A_DEVICE_NAME' : 'NO_ONLINE_DEVICES_FOUND');
+    if (radarVisualWrapper) radarVisualWrapper.classList.remove('is-hidden');
+    renderRadarDeviceList(discoverablePeers, discoverablePeers.length ? 'TYPE_A_DEVICE_NAME' : 'NO_ONLINE_DEVICES_FOUND');
+    if (radarListWrap && discoverablePeers.length === 0) radarListWrap.classList.add('is-hidden');
     return;
   }
 
+  if (radarVisualWrapper) radarVisualWrapper.classList.add('is-hidden');
   const matches = discoverablePeers.filter(device => (
     (device.deviceName || '').toLowerCase().includes(query)
   ));
@@ -1968,6 +2076,10 @@ function resetRadarSearch() {
     radarSearchResults.innerHTML = '';
     radarSearchResults.classList.add('is-hidden');
   }
+  if (radarListItems) radarListItems.innerHTML = '';
+  if (radarListWrap) radarListWrap.classList.add('is-hidden');
+  const radarVisualWrapper = document.querySelector('.radar-visual-wrapper');
+  if (radarVisualWrapper) radarVisualWrapper.classList.remove('is-hidden');
 }
 
 async function getDiscoverablePeers() {
@@ -1985,17 +2097,27 @@ async function getDiscoverablePeers() {
   }));
 }
 
-const ringRadii = [260, 210, 160, 110]; // removed the innermost 60px ring
+const ringRadii = [82, 64, 46, 28];
 let scanAnimFrame = null;
 let scanActive = false;
 let userNodes = [];
 let userTimers = [];
 
 async function startScan() {
+  if (!radarUsersGroup) return;
+
+  if (scanAnimFrame) {
+    cancelAnimationFrame(scanAnimFrame);
+    scanAnimFrame = null;
+  }
+  userTimers.forEach(t => clearTimeout(t));
+  userTimers = [];
+
   scanActive = true;
-  scanOverlay.classList.add('active');
+  if (scanOverlay) scanOverlay.classList.add('active');
   setScanStatus('SCANNING_FOR_ONLINE_DEVICES...');
   resetRadarSearch();
+  await registerPresence();
   
   // Clear previous users
   radarUsersGroup.innerHTML = '';
@@ -2008,19 +2130,19 @@ async function startScan() {
 
     if (onlineUsers.length === 0) {
       setScanStatus('NO_ONLINE_DEVICES_FOUND');
+      renderRadarDeviceList([], 'NO_ONLINE_DEVICES_FOUND');
       return;
     }
 
     const shuffled = [...onlineUsers].sort(() => Math.random() - 0.5);
     const radarUsers = shuffled.slice(0, MAX_RADAR_USERS);
     
-    // Create a pool of available slots per ring to prevent overlap
-    // Ring 1 (260): 16 slots, Ring 2 (210): 12 slots, Ring 3 (160): 8 slots, Ring 4 (110): 6 slots
+    // Create a pool of available slots per ring to prevent overlap.
     const ringSlots = [
-      { radius: 260, count: 16, current: 0 },
-      { radius: 210, count: 12, current: 0 },
-      { radius: 160, count: 8, current: 0 },
-      { radius: 110, count: 6, current: 0 }
+      { radius: 82, count: 14, current: 0 },
+      { radius: 64, count: 12, current: 0 },
+      { radius: 46, count: 8, current: 0 },
+      { radius: 28, count: 6, current: 0 }
     ];
 
     radarUsers.forEach((user, i) => {
@@ -2042,40 +2164,21 @@ async function startScan() {
     });
 
     setScanStatus(`ONLINE_DEVICES_FOUND: ${onlineUsers.length}`);
-    
-    // Solution for many users: Show a scrollable list at the bottom
-    const radarListWrap = document.getElementById('radar-list-fallback');
-    const radarListItems = document.getElementById('radar-list-items');
-    
-    if (onlineUsers.length > 5 && radarListWrap && radarListItems) {
-      radarListWrap.classList.remove('is-hidden');
-      radarListItems.innerHTML = '';
-      shuffled.forEach(user => {
-        const item = document.createElement('div');
-        item.className = 'radar-list-item';
-        item.innerText = user.deviceName;
-        item.addEventListener('click', () => {
-          applySelectedDevice(user);
-          stopScan();
-        });
-        radarListItems.appendChild(item);
-      });
-    } else if (radarListWrap) {
-      radarListWrap.classList.add('is-hidden');
-    }
+    renderRadarDeviceList(shuffled);
 
     if (onlineUsers.length > MAX_RADAR_USERS && scanStatusTextEl) {
-      scanStatusTextEl.innerHTML += `<br><span style="font-size: 0.6rem; color: var(--text-dim);">DISPLAYING_${MAX_RADAR_USERS}_OF_${onlineUsers.length}_ON_RADAR</span>`;
+      scanStatusTextEl.innerHTML += `<br><span style="font-size: 0.6rem; color: var(--text-muted);">DISPLAYING_${MAX_RADAR_USERS}_OF_${onlineUsers.length}_ON_RADAR</span>`;
     }
     animateUsers();
   } catch (err) {
-    setScanStatus('SCAN_ERROR // BACKEND_UNAVAILABLE');
+    setScanStatus('SCAN_ERROR // NETWORK_ERROR');
+    renderRadarDeviceList([], 'SCAN_ERROR // NETWORK_ERROR');
   }
 }
 
 function addUserToRadar(user, radius, startAngle) {
-  const cx = 300;
-  const cy = 300;
+  const cx = 100;
+  const cy = 100;
   const speed = (0.2 + Math.random() * 0.3) * (Math.random() > 0.5 ? 1 : -1); 
   
   // Calculate initial position
@@ -2119,8 +2222,7 @@ function addUserToRadar(user, radius, startAngle) {
   g.style.cursor = 'pointer';
   g.style.pointerEvents = 'all';
   g.addEventListener('click', () => {
-    applySelectedDevice(user);
-    stopScan();
+    selectRadarDevice(user);
   });
 
   // Store node data for orbit animation
@@ -2159,10 +2261,9 @@ function animateUsers() {
 
 function stopScan() {
   scanActive = false;
-  scanOverlay.classList.remove('active');
+  if (scanOverlay) scanOverlay.classList.remove('active');
   discoverablePeers = [];
   resetRadarSearch();
-  const radarListWrap = document.getElementById('radar-list-fallback');
   if (radarListWrap) radarListWrap.classList.add('is-hidden');
   
   if (scanAnimFrame) {
@@ -2172,11 +2273,10 @@ function stopScan() {
   userTimers.forEach(t => clearTimeout(t));
   userTimers = [];
   
-  // Clear users after overlay fades
-  setTimeout(() => {
+  if (radarUsersGroup) {
     radarUsersGroup.innerHTML = '';
-    userNodes = [];
-  }, 500);
+  }
+  userNodes = [];
 }
 
 if (scanBtn) {
@@ -2198,6 +2298,7 @@ if (radarSearchInput) {
       searchRadarDevices();
     }
   });
+  radarSearchInput.addEventListener('input', searchRadarDevices);
 }
 
 // ESC key to close scan overlay
@@ -2210,3 +2311,4 @@ startPresenceLoop();
 startInboxLoop();
 showScanButtonIfReady();
 updateStepIndicator();
+if (radarUsersGroup) startScan();

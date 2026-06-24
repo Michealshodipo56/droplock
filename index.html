@@ -3,193 +3,248 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="DropLock lets you create private lockers and share files securely without accounts, signups, or tracking.">
-  <title>DropLock - Access Vault</title>
-  <link rel="icon" type="image/x-icon" href="images/favicon.ico">
+  <meta name="description" content="DropLock — Secure P2P data transfer without accounts. Create private lockers and transfer files instantly.">
+  <title>DropLock — Secure Exchange</title>
   <link rel="icon" type="image/png" href="images/droplock-icon.png">
-  <link rel="stylesheet" href="style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
-  <script>
-    window.__DROPLOCK_API_BASE_URL = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') 
-      ? 'http://localhost:8080' 
-      : 'https://droplock-backend-vesm.onrender.com';
-  </script>
-
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="config.js"></script>
 </head>
 <body>
-  <!-- Canvas Background -->
+
+  <!-- canvas kept for app.js compat, hidden via CSS -->
   <canvas id="bg-canvas"></canvas>
 
-  <div class="layout-wrapper">
-    <!-- Header -->
-    <header class="top-nav">
-      <div class="logo">
-        <a href="index.html" style="display: flex; align-items: center; text-decoration: none;">
-          <img src="images/DropLock_logo-.webp" alt="DROPLOCK" class="logo-img">
+  <!-- ══ HEADER ══════════════════════════════════════════════════ -->
+  <header style="background:var(--surface); border-bottom:1px solid var(--border);">
+    <div class="nav-inner wide-nav">
+      <div class="nav-left">
+        <a href="index.html" class="logo-link">
+          <img src="images/DropLock_logo-.webp" alt="DropLock" class="logo-img" id="site-logo">
         </a>
       </div>
-      <nav class="nav-links">
-        <a href="#" class="active">TERMINAL</a>
-        <a href="transfer.html">TRANSFER FILES</a>
-        <a href="about.html">ABOUT</a>
+
+      <nav class="nav-center">
+        <a href="index.html" class="nav-item">TERMINAL</a>
+        <a href="transfer.html" class="nav-item">TRANSFER FILES</a>
+        <a href="about.html" class="nav-item">ABOUT</a>
       </nav>
-      <div class="nav-icons" style="cursor: pointer;">
-        <div class="tooltip tooltip-bottom" data-tooltip="Toggle Theme">
-          <svg id="theme-toggle" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon-cyan"><path d="M12 18v-5.25m0 0a6.01 6.01 0 001.5-.189m-1.5.189a6.01 6.01 0 01-1.5-.189m3.75 7.478a12.06 12.06 0 01-4.5 0m3.75 2.383a14.406 14.406 0 01-3 0M14.25 18v-.192c0-.983.658-1.82 1.508-2.316a7.5 7.5 0 10-7.516 0c.85.496 1.508 1.333 1.508 2.316V18"></path></svg>
+
+      <div class="nav-right">
+        <div class="nav-icons">
+          <!-- Theme -->
+          <button id="theme-toggle" class="icon-btn" title="Toggle Theme">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="5"/>
+              <line x1="12" y1="1" x2="12" y2="3"/>
+              <line x1="12" y1="21" x2="12" y2="23"/>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+              <line x1="1" y1="12" x2="3" y2="12"/>
+              <line x1="21" y1="12" x2="23" y2="12"/>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+            </svg>
+          </button>
+          <!-- Recent Lockers -->
+          <button id="recent-vaults-toggle" class="icon-btn" title="Recent Lockers">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"/>
+              <polyline points="12 6 12 12 16 14"/>
+            </svg>
+          </button>
+          <!-- Recover Locker -->
+          <button id="recovery-toggle" class="icon-btn" title="Recover Locker">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <circle cx="12" cy="12" r="4"></circle>
+              <line x1="4.93" y1="4.93" x2="9.17" y2="9.17"></line>
+              <line x1="14.83" y1="14.83" x2="19.07" y2="19.07"></line>
+              <line x1="14.83" y1="9.17" x2="19.07" y2="4.93"></line>
+              <line x1="4.93" y1="19.07" x2="9.17" y2="14.83"></line>
+            </svg>
+          </button>
         </div>
       </div>
-    </header>
+    </div>
+  </header>
 
-    <!-- Main Content -->
-    <main class="main-content">
-      <!-- Side icons moved inside main-content for better mobile flow -->
-      <aside class="left-sidebar">
-        <div class="rotated-text">SECURE_EXCHANGE</div>
-        <div class="side-icons">
-          <div class="tooltip" data-tooltip="Recent Vaults">
-            <svg id="recent-vaults-toggle" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="cursor:pointer;"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-          </div>
-          <div class="tooltip" data-tooltip="Recovery Options">
-            <svg id="recovery-toggle" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path></svg>
-          </div>
-        </div>
-      </aside>
-      <div class="main-row">
-        <div class="vault-card">
-          <h1 id="vault-main-title" class="vault-title">ACCESS_VAULT</h1>
-          <div id="status-display" class="status-indicator">
-            AWAITING_INPUT
-          </div>
+  <!-- ══ MAIN ═══════════════════════════════════════════════════ -->
+  <main>
+    <div class="page-shell">
 
-          <form class="vault-form" onsubmit="event.preventDefault();">
-            <div class="input-group">
-              <label class="input-label">LOCKER NAME</label>
-              <input type="text" id="locker-name-input" class="terminal-input" placeholder="ENTER_A_LOCKER_NAME">
+      <!-- Hero -->
+      <section class="hero">
+
+        <!-- Left Wing -->
+        <div>
+          <h1 class="hero-headline">Tactile Privacy. Instant Utility.</h1>
+          <p class="hero-sub">Secure P2P data transfer without accounts. Enter a locker name to begin.</p>
+
+          <div class="locker-card">
+            <div class="locker-input-row">
+              <!-- Lock icon -->
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+              </svg>
+              <input type="text" id="locker-name-input" placeholder="Locker Name" autocomplete="off" spellcheck="false">
             </div>
 
-            <div class="action-row">
-              <button id="access-locker-btn" type="button" class="btn-access">ACCESS LOCKER</button>
-              <a href="manifesto.html" class="security-protocol" style="text-decoration: none; color: inherit; display: block; cursor: pointer;">
-                <div class="sp-label">SECURITY</div>
-                <div class="sp-value">AES-256 E2EE</div>
-              </a>
-            </div>
-          </form>
-
-          <div class="card-footer">
-            <p class="footer-desc">No accounts. Just privacy. Your<br>data exists only within the<br>temporary tunnel.</p>
-            <div class="architecture-info">
-              <div class="arch-label">ARCHITECTURE</div>
-              <div class="arch-value">V_04_S2</div>
+            <div class="locker-btn-row">
+              <button id="access-locker-btn" class="hero-btn">
+                <!-- plus box icon -->
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="2"/>
+                  <line x1="12" y1="8" x2="12" y2="16"/>
+                  <line x1="8" y1="12" x2="16" y2="12"/>
+                </svg>
+                Access Locker
+              </button>
             </div>
           </div>
+
+          <div id="status-display"></div>
         </div>
 
-        <div class="howto-card">
-          <h2 class="howto-title-bordered">HOW_TO_USE</h2>
-          <div class="howto-list">
-            <div class="howto-item">
-              <span class="howto-num">01</span>
-              <div class="howto-content">
-                <h3>CREATE</h3>
-                <p>Enter any <strong>unique name</strong> to open your own private locker instantly.</p>
-              </div>
-            </div>
-            <div class="howto-item">
-              <span class="howto-num">02</span>
-              <div class="howto-content">
-                <h3>PROTECT</h3>
-                <p>Set a <strong>password</strong>. We never store this; it is used only to encrypt your data.</p>
-              </div>
-            </div>
-            <div class="howto-item">
-              <span class="howto-num">03</span>
-              <div class="howto-content">
-                <h3>STORE</h3>
-                <p>Start saving <strong>text and files</strong> securely. Access them from anywhere, anytime.</p>
-              </div>
-            </div>
-          </div>
-          <div class="howto-badge">
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-            END-TO-END ENCRYPTED
-          </div>
+        <!-- Right Wing -->
+        <div class="radar-section">
+          <h2 class="transfer-headline">Global Transfer. No Intermediaries.</h2>
+          <p class="transfer-sub">Send files across devices with ephemeral, self-destructing codes. Zero cloud storage, 100% privacy.</p>
+
+          <button class="radar-btn" onclick="window.location.href='transfer.html'">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/>
+            </svg>
+            Transfer File
+          </button>
         </div>
-      </div>
 
-      <div class="tags-container">
-        <button id="intro-btn" class="tag" style="background:transparent; cursor:pointer; font-family:var(--font-mono);">SYSTEM_TOUR</button>
-      </div>
-    </main>
+      </section>
 
-    <!-- Footer -->
-    <footer class="bottom-footer">
-      <div class="footer-left"><span class="copyright-icon">©</span> 2026 DROPLOCK. ANONYMOUS_PRECISION.</div>
-      <div class="footer-right">
-        <a href="manifesto.html" class="footer-link">PRIVACY</a>
+      <!-- Feature Cards -->
+      <section class="features">
+
+        <div class="feat-card">
+          <div class="feat-icon">
+            <!-- no-account / ban icon -->
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
+            </svg>
+          </div>
+          <h3 class="feat-title">No Accounts</h3>
+          <p class="feat-desc">Ephemeral sessions. Your identity remains completely detached from the data transferred.</p>
+        </div>
+
+        <div class="feat-card">
+          <div class="feat-icon">
+            <!-- eye-off / zero tracking icon -->
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+              <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+              <line x1="1" y1="1" x2="23" y2="23"/>
+            </svg>
+          </div>
+          <h3 class="feat-title">Zero Tracking</h3>
+          <p class="feat-desc">No analytics, no logs. The infrastructure is designed to forget immediately upon closure.</p>
+        </div>
+
+        <div class="feat-card">
+          <div class="feat-icon">
+            <!-- radar / p2p icon -->
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="2"/>
+              <path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49"/>
+            </svg>
+          </div>
+          <h3 class="feat-title">Instant P2P</h3>
+          <p class="feat-desc">Direct connections negotiated via secure handshake. Fast, reliable, and completely private.</p>
+        </div>
+
+      </section>
+    </div><!-- /page-shell -->
+  </main>
+
+  <!-- ══ FOOTER ══════════════════════════════════════════════════ -->
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span class="footer-logo">DropLock</span>
+      <nav class="footer-nav">
+        <a href="about.html">About</a>
+        <a href="privacy.html">Privacy</a>
+        <a href="transfer.html">File Transfer</a>
+      </nav>
+      <span class="footer-copy">© 2026 DropLock Protocol. v2.4.0-secure</span>
+    </div>
+  </footer>
+
+  <!-- ══ MODALS ══════════════════════════════════════════════════ -->
+
+  <!-- Access / Create Locker Modal -->
+  <div id="access-locker-modal" class="modal-overlay">
+    <div class="modal-box">
+      <button id="close-access-modal" class="close-btn">&times;</button>
+      <div id="access-modal-icon" class="access-modal-icon access-modal-icon--new" style="display:none;">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
       </div>
-    </footer>
+      <h2 class="modal-title" id="access-modal-title">Verify Access</h2>
+      <p class="modal-text" id="access-modal-message">Enter your password to access the locker.</p>
+      <input type="password" id="access-password-input" class="modal-input" placeholder="Password">
+      <div id="access-modal-error" class="modal-error" style="display:none;"></div>
+      <button id="submit-access-btn" class="modal-btn">Open Vault</button>
+    </div>
   </div>
 
   <!-- Recovery Modal (Multi-Step) -->
   <div id="recovery-modal" class="modal-overlay">
-    <div class="modal-content vault-card">
+    <div class="modal-box">
       <button id="close-modal" class="close-btn">&times;</button>
 
-      <!-- Step 1: Enter Locker Name -->
+      <!-- Step 1 -->
       <div id="recovery-step-1" class="recovery-step active">
-        <div class="recovery-step-indicator">
+        <div class="step-dots">
           <span class="step-dot active"></span>
           <span class="step-dot"></span>
           <span class="step-dot"></span>
           <span class="step-dot"></span>
         </div>
-        <h2 class="vault-title modal-title">RECOVER_ACCOUNT</h2>
-        <p class="modal-text">Enter your locker name to begin the recovery protocol.</p>
-        <div class="input-group" style="margin-bottom: 24px;">
-          <label class="input-label">LOCKER NAME</label>
-          <input type="text" id="recovery-locker-name" class="terminal-input" placeholder="ENTER_IDENTIFIER">
-        </div>
-        <div id="recovery-step1-error" class="recovery-error"></div>
-        <div class="modal-actions">
-          <button id="recovery-next-1" class="btn-access">NEXT</button>
-        </div>
+        <h2 class="modal-title">Recover Locker</h2>
+        <p class="modal-text">Enter your locker name to begin the recovery process.</p>
+        <input type="text" id="recovery-locker-name" class="modal-input" placeholder="Locker Name">
+        <div id="recovery-step1-error" class="modal-error"></div>
+        <button id="recovery-next-1" class="modal-btn">Next</button>
       </div>
 
-      <!-- Step 2: Enter Recovery Email -->
+      <!-- Step 2 -->
       <div id="recovery-step-2" class="recovery-step">
-        <div class="recovery-step-indicator">
+        <div class="step-dots">
           <span class="step-dot done"></span>
           <span class="step-dot active"></span>
           <span class="step-dot"></span>
           <span class="step-dot"></span>
         </div>
-        <h2 class="vault-title modal-title">VERIFY_EMAIL</h2>
-        <p class="modal-text">Enter the recovery Gmail you set for this locker. A verification code will be sent to it.</p>
-        <div class="input-group" style="margin-bottom: 24px;">
-          <label class="input-label">RECOVERY GMAIL</label>
-          <input type="email" id="recovery-email-input" class="terminal-input" placeholder="YOUR_EMAIL@GMAIL.COM">
-        </div>
-        <div id="recovery-step2-error" class="recovery-error"></div>
-        <div class="modal-actions" style="gap: 12px;">
-          <button id="recovery-back-2" class="btn-access" style="opacity: 0.6;">BACK</button>
-          <button id="recovery-next-2" class="btn-access">SEND CODE</button>
-        </div>
+        <h2 class="modal-title">Verify Email</h2>
+        <p class="modal-text">Enter the recovery Gmail you set for this locker.</p>
+        <input type="email" id="recovery-email-input" class="modal-input" placeholder="Recovery Email">
+        <div id="recovery-step2-error" class="modal-error"></div>
+        <button id="recovery-next-2" class="modal-btn">Send Code</button>
+        <button id="recovery-back-2" class="modal-btn-ghost">Back</button>
       </div>
 
-      <!-- Step 3: Enter Verification Code -->
+      <!-- Step 3 -->
       <div id="recovery-step-3" class="recovery-step">
-        <div class="recovery-step-indicator">
+        <div class="step-dots">
           <span class="step-dot done"></span>
           <span class="step-dot done"></span>
           <span class="step-dot active"></span>
           <span class="step-dot"></span>
         </div>
-        <h2 class="vault-title modal-title">ENTER_CODE</h2>
-        <p class="modal-text">A 6-digit verification code has been sent to your email. Enter it below.</p>
-        <div class="recovery-code-inputs">
+        <h2 class="modal-title">Enter Code</h2>
+        <p class="modal-text">A 6-digit code was sent to your email.</p>
+        <div class="code-grid">
           <input type="text" maxlength="1" class="code-digit" data-index="0" inputmode="numeric">
           <input type="text" maxlength="1" class="code-digit" data-index="1" inputmode="numeric">
           <input type="text" maxlength="1" class="code-digit" data-index="2" inputmode="numeric">
@@ -197,96 +252,49 @@
           <input type="text" maxlength="1" class="code-digit" data-index="4" inputmode="numeric">
           <input type="text" maxlength="1" class="code-digit" data-index="5" inputmode="numeric">
         </div>
-        <div id="recovery-step3-error" class="recovery-error"></div>
-        <div class="modal-actions" style="gap: 12px;">
-          <button id="recovery-back-3" class="btn-access" style="opacity: 0.6;">BACK</button>
-          <button id="recovery-next-3" class="btn-access">VERIFY CODE</button>
-        </div>
+        <div id="recovery-step3-error" class="modal-error"></div>
+        <button id="recovery-next-3" class="modal-btn">Verify Code</button>
+        <button id="recovery-back-3" class="modal-btn-ghost">Back</button>
       </div>
 
-      <!-- Step 4: Set New Password -->
+      <!-- Step 4 -->
       <div id="recovery-step-4" class="recovery-step">
-        <div class="recovery-step-indicator">
+        <div class="step-dots">
           <span class="step-dot done"></span>
           <span class="step-dot done"></span>
           <span class="step-dot done"></span>
           <span class="step-dot active"></span>
         </div>
-        <h2 class="vault-title modal-title">NEW_PASSWORD</h2>
-        <p class="modal-text">Set a new password for your locker. Make it strong and memorable.</p>
-        <div class="input-group" style="margin-bottom: 16px;">
-          <label class="input-label">NEW PASSWORD</label>
-          <input type="password" id="recovery-new-password" class="terminal-input" placeholder="ENTER_NEW_PASSWORD">
-        </div>
-        <div class="input-group" style="margin-bottom: 24px;">
-          <label class="input-label">CONFIRM PASSWORD</label>
-          <input type="password" id="recovery-confirm-password" class="terminal-input" placeholder="CONFIRM_PASSWORD">
-        </div>
-        <div id="recovery-step4-error" class="recovery-error"></div>
-        <div class="modal-actions">
-          <button id="recovery-next-4" class="btn-access">RESET PASSWORD</button>
-        </div>
+        <h2 class="modal-title">New Password</h2>
+        <p class="modal-text">Set a new password for your locker.</p>
+        <input type="password" id="recovery-new-password" class="modal-input" placeholder="New Password">
+        <input type="password" id="recovery-confirm-password" class="modal-input" placeholder="Confirm Password">
+        <div id="recovery-step4-error" class="modal-error"></div>
+        <button id="recovery-next-4" class="modal-btn">Reset Password</button>
       </div>
 
-      <!-- Step 5: Success -->
+      <!-- Step 5 — Success -->
       <div id="recovery-step-5" class="recovery-step">
-        <div class="recovery-success-icon">
-          <i class="fas fa-check-circle"></i>
-        </div>
-        <h2 class="vault-title modal-title" style="color: var(--cyan);">PASSWORD_RESET</h2>
-        <p class="modal-text">Your password has been successfully reset. You can now access your locker with the new password.</p>
-        <div class="modal-actions">
-          <button id="recovery-done" class="btn-access">BACK TO VAULT</button>
-        </div>
+        <div class="success-icon">✓</div>
+        <h2 class="modal-title" style="text-align:center; color:var(--teal);">Password Reset</h2>
+        <p class="modal-text" style="text-align:center;">Your password has been successfully reset. You can now access your locker.</p>
+        <button id="recovery-done" class="modal-btn">Back to Vault</button>
       </div>
 
-    </div>
-  </div>
-
-  <!-- Intro Tour Elements -->
-  <div id="tour-overlay" class="tour-overlay"></div>
-  <div id="tour-tooltip" class="tour-tooltip">
-    <div class="tour-content">
-      <h3 id="tour-title" class="tour-title">Title</h3>
-      <p id="tour-text" class="tour-text">Text</p>
-    </div>
-    <div class="tour-actions">
-      <button id="tour-next" class="btn-access" style="padding: 8px 16px; font-size: 0.8rem;">NEXT</button>
-      <button id="tour-skip" style="background: transparent; color: var(--text-dim); border: none; cursor: pointer; font-family: var(--font-mono); font-size: 0.8rem; margin-left: 10px;">SKIP</button>
-    </div>
-  </div>
-
-  <!-- Access Locker Modal -->
-  <div id="access-locker-modal" class="modal-overlay">
-    <div class="modal-content vault-card">
-      <button id="close-access-modal" class="close-btn">&times;</button>
-      <h2 class="vault-title modal-title" id="access-modal-title">VERIFY_ACCESS</h2>
-      <p id="access-modal-message" class="modal-text">Enter your password to access the locker.</p>
-
-      <div class="input-group" style="margin-bottom: 24px;">
-        <label class="input-label">PASSWORD</label>
-        <input type="password" id="access-password-input" class="terminal-input" placeholder="ENTER_PASSWORD">
-      </div>
-      <div id="access-modal-error" style="color: #ff4444; font-family: var(--font-mono); font-size: 0.75rem; margin-bottom: 16px; display: none;"></div>
-
-      <div class="modal-actions">
-        <button id="submit-access-btn" class="btn-access">SUBMIT</button>
-      </div>
     </div>
   </div>
 
   <!-- Recent Vaults Modal -->
   <div id="recent-vaults-modal" class="modal-overlay">
-    <div class="modal-content vault-card">
+    <div class="modal-box">
       <button id="close-recent-modal" class="close-btn">&times;</button>
-      <h2 class="vault-title modal-title">RECENT_VAULTS</h2>
-      <p class="modal-text">Select a vault to access. You will be asked for the password.</p>
-      <div id="recent-vaults-list" style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px;"></div>
-      <div id="recent-vaults-empty" class="modal-text" style="color: var(--text-dim); font-size: 0.8rem;">NO_RECENT_VAULTS_FOUND</div>
+      <h2 class="modal-title">Recent Lockers</h2>
+      <p class="modal-text">Select a locker to access. You will be asked for the password.</p>
+      <div id="recent-vaults-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+      <div id="recent-vaults-empty" class="modal-text" style="color:var(--muted); font-size:0.85rem; margin-top:8px;">No recent lockers found.</div>
     </div>
   </div>
 
   <script src="app.js"></script>
 </body>
 </html>
-

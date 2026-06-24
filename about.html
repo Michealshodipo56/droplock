@@ -12,6 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+  <script src="config.js"></script>
 </head>
 <body class="grid-body">
   <div class="grid-bg"></div>
@@ -21,13 +22,14 @@
     <nav class="grid-nav">
       <div class="grid-logo">
         <a href="index.html">
-          <img src="images/DropLock_logo-.webp" alt="DROPLOCK" class="grid-logo-img">
+          <img src="images/DropLock_logo-.webp" alt="DROPLOCK" class="grid-logo-img" id="site-logo">
         </a>
       </div>
       <div class="grid-nav-links">
         <a href="index.html">TERMINAL</a>
         <a href="transfer.html">TRANSFER FILES</a>
-        <a href="manifesto.html">PRIVACY</a>
+        <a href="about.html" class="active">ABOUT</a>
+        <a href="privacy.html">PRIVACY</a>
       </div>
     </nav>
 
@@ -69,9 +71,10 @@
             <h2 class="section-title">HOW TO ENTER<br>A LOCKER</h2>
             <p class="section-text">To get started, follow these simple steps right from the Terminal homepage:</p>
             <ul class="numbered-list">
-              <li><span class="cyan-num">01</span> <strong>LOCKER ID:</strong> Type any word you want into the top box (like "MySecretProject"). Think of this as the name of your room.</li>
-              <li><span class="cyan-num">02</span> <strong>PASSWORD:</strong> Type a strong password into the bottom box. Since we do not save your password, you must remember it!</li>
-              <li><span class="cyan-num">03</span> <strong>ACCESS:</strong> Click the card at the bottom that flashes "SYSTEM UNLOCKED". If the room doesn't exist, it creates it instantly. If it does exist, it opens!</li>
+              <li><span class="cyan-num">01</span> <strong>LOCKER NAME:</strong> Type any name you want into the input box (e.g. "MySecretProject"). This is the identifier for your private space.</li>
+              <li><span class="cyan-num">02</span> <strong>ACCESS LOCKER:</strong> Click the "Access Locker" button. If the locker already exists you'll be prompted to unlock it; if it's new, you'll create it.</li>
+              <li><span class="cyan-num">03</span> <strong>PASSWORD:</strong> A modal will appear asking for your password. Enter a strong password — since we never store it, you must remember it!</li>
+              <li><span class="cyan-num">04</span> <strong>OPEN:</strong> Hit "Unlock" or "Create Locker". Your private vault opens instantly.</li>
             </ul>
           </div>
         </div>
@@ -85,9 +88,9 @@
             <h2 class="section-title">INSIDE YOUR<br>PRIVATE LOCKER</h2>
             <p class="section-text">Once you unlock your space, you enter your Private Locker. This is your personal dashboard for working, saving files, and writing notes safely.</p>
             <ul class="numbered-list" style="margin-bottom: 20px;">
-              <li><span class="cyan-num">A</span> <strong>THE TEXT EDITOR:</strong> The large typing area in the middle is where you can write notes, paste code, or type essays. It automatically encrypts your words.</li>
-              <li><span class="cyan-num">B</span> <strong>THE FILE VAULT:</strong> Look at the bottom area that says "DRAG & DROP ASSETS". You can drag pictures, videos, or documents here to save them to your locker forever.</li>
-              <li><span class="cyan-num">C</span> <strong>THE SAVE BUTTON:</strong> At the top of your screen, there is a "SAVE" button. Always click this before you leave to make sure your latest notes and files are locked away!</li>
+              <li><span class="cyan-num">A</span> <strong>NOTE VAULT:</strong> The left panel lists all your notes. Click any note to open the full editor. Use the + button to create new notes.</li>
+              <li><span class="cyan-num">B</span> <strong>THE FILE VAULT:</strong> The right panel is your file storage. Drag and drop files here to attach them to your locker. Files are linked to notes.</li>
+              <li><span class="cyan-num">C</span> <strong>THE SAVE BUTTON:</strong> Inside each note page, there is a "Save" button. Click it to persist your latest changes to the server.</li>
             </ul>
           </div>
           
@@ -176,10 +179,15 @@
         </div>
       </section>
 
-      <footer class="bottom-footer" style="padding: 40px 0; border-top: 1px solid rgba(255,255,255,0.05); margin-top: 80px; background: transparent;">
-        <div class="footer-left"><span class="copyright-icon">©</span> 2026 DROPLOCK. EXECUTING SECURE CONNECTIONS...</div>
-        <div class="footer-right">
-          <a href="manifesto.html" class="footer-link">PRIVACY</a>
+      <footer class="site-footer">
+        <div class="footer-inner">
+          <span class="footer-logo">DropLock</span>
+          <nav class="footer-nav">
+            <a href="about.html">About</a>
+            <a href="privacy.html">Privacy</a>
+            <a href="transfer.html">File Transfer</a>
+          </nav>
+          <span class="footer-copy">© 2026 DropLock Protocol. v2.4.0-secure</span>
         </div>
       </footer>
 

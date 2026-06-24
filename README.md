@@ -26,7 +26,8 @@ droplock/
 ├── locker.html         # Private locker — notes, files, settings
 ├── transfer.html       # File transfer — Direct P2P & Encrypted Code modes
 ├── about.html          # How-to-use guide & platform overview
-├── manifesto.html      # Privacy policy
+├── privacy.html        # Privacy policy
+├── manifesto.html      # Redirects to privacy.html
 ├── recovery.html       # Account recovery redirect/flow
 ├── app.js              # Shared JavaScript — theme, canvas, transitions, tour
 ├── style.css           # Full design system — 4800+ lines, component-based
@@ -80,7 +81,7 @@ Two transfer modes selectable from the left sidebar:
 ### `about.html` — How It Works
 A full explainer of all platform features using a brutalist editorial layout.
 
-### `manifesto.html` — Privacy Policy
+### `privacy.html` — Privacy Policy
 Four-section legal privacy policy styled to match the platform aesthetic.
 
 ---
