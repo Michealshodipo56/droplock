@@ -174,27 +174,38 @@
 
     // ── Auth helpers ─────────────────────────────────────
     const tokenKey    = 'droplock.lockerToken:' + lockerName;
-    let lockerToken   = (sessionStorage.getItem(tokenKey) || '').trim();
+    const authState   = { token: (window.DropLockAPI?.getLockerToken(lockerName) || sessionStorage.getItem(tokenKey) || '').trim() };
+    let lockerToken   = authState.token;
 
     function authHeaders(extra = {}) {
       const h = { ...extra };
-      if (lockerToken) h['X-Locker-Token'] = lockerToken;
+      if (authState.token) h['X-Locker-Token'] = authState.token;
       return h;
     }
 
     function apiUrl(path) { return `${API_BASE}${path}`; }
 
     async function lockerFetch(path, opts = {}) {
+      if (window.DropLockAPI?.lockerFetch) {
+        const res = await window.DropLockAPI.lockerFetch(lockerName, path, opts, authState);
+        lockerToken = authState.token;
+        return res;
+      }
       return fetch(apiUrl(path), { ...opts, headers: authHeaders(opts.headers || {}) });
     }
     async function lockerFetchJSON(path, opts = {}) {
+      if (window.DropLockAPI?.lockerFetchJSON) {
+        const data = await window.DropLockAPI.lockerFetchJSON(lockerName, path, opts, authState);
+        lockerToken = authState.token;
+        return data;
+      }
       const res = await lockerFetch(path, opts);
       if (!res.ok) throw new Error('HTTP ' + res.status);
       return res.json();
     }
 
     // If no token, redirect to locker page to re-authenticate
-    if (!lockerToken) {
+    if (!authState.token && !window.DropLockAPI?.getLockerPassword(lockerName)) {
       window.location.href = `locker.html?name=${encodeURIComponent(lockerName)}`;
       return;
     }
@@ -484,10 +495,11 @@
         saveBtn.disabled = true;
       }
       try {
+        const password = window.DropLockAPI?.getLockerPassword(lockerName) || '';
         await lockerFetchJSON('/api/locker/notes', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: lockerName, noteId: noteId, title, content }),
+          body: JSON.stringify({ name: lockerName, noteId: noteId, title, content, password }),
         });
         if (saveBtn) saveBtn.textContent = 'Saved';
         setTimeout(() => {
@@ -495,7 +507,11 @@
         }, 1500);
       } catch (err) {
         console.warn('Save failed, stored locally', err);
-        if (saveBtn) saveBtn.textContent = 'Save failed';
+        if (err && err.status === 401) {
+          if (saveBtn) saveBtn.textContent = 'Session expired';
+        } else {
+          if (saveBtn) saveBtn.textContent = 'Save failed';
+        }
       } finally {
         isSaving = false;
         if (saveBtn) {

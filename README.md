@@ -1,20 +1,64 @@
 # DropLock — Frontend
 
-The DropLock frontend is a pure HTML/CSS/JavaScript single-page-style web application. It communicates with the DropLock Go backend over a REST API and is designed to be deployed as a static site (e.g. Vercel, Cloudflare Pages, or served directly by the backend).
+The DropLock frontend is a static HTML/CSS/JavaScript application. It communicates with the Go backend over a REST API and requires no build step or JavaScript framework.
+
+For the full project overview, architecture, and deployment guide, see the [root README](../README.md).
+
+**Production:** [https://droplock-backend-vesm.onrender.com](https://droplock-backend-vesm.onrender.com)
 
 ---
 
 ## Table of Contents
 
-- [Directory Structure](#directory-structure)
 - [Pages](#pages)
-- [Core JavaScript (app.js)](#core-javascript-appjs)
-- [Design System (style.css)](#design-system-stylecss)
-- [Theme System](#theme-system)
-- [Page Transitions](#page-transitions)
-- [API Integration](#api-integration)
+- [Directory Structure](#directory-structure)
 - [Configuration](#configuration)
+- [Client Storage](#client-storage)
+- [Authentication Flow](#authentication-flow)
+- [API Integration](#api-integration)
+- [Design System](#design-system)
 - [Running Locally](#running-locally)
+
+---
+
+## Pages
+
+| Page | File | Purpose |
+|------|------|---------|
+| Entry | `index.html` | Create or open a locker; recent vaults; account recovery |
+| Locker | `locker.html` | Note vault, file vault, settings, sync status |
+| Note | `note.html` | Full-screen note editor with toolbar and per-note file uploads |
+| Transfer | `transfer.html` | Device radar, inbox transfers, encrypted code mode |
+| About | `about.html` | Platform overview and how-to guide |
+| Privacy | `privacy.html` | Privacy policy |
+| Recovery | `recovery.html` | Standalone password recovery flow |
+
+### Entry (`index.html`)
+
+Users enter a locker name and password. The app checks whether the locker exists, then either creates a new vault or opens an existing one. Includes a recent-vaults panel, password modal, recovery flow, and an optional onboarding tour (Driver.js).
+
+### Locker (`locker.html`)
+
+Three-panel workspace after authentication:
+
+| Panel | Contents |
+|-------|----------|
+| Sidebar | Navigation (Notes / Files / Settings), theme toggle |
+| Centre | Note cards; opens `note.html` for editing |
+| Right | File vault with drag-and-drop upload zone |
+
+Features include local cache for instant load, optimistic delete tombstones, recovery-email nudge, and mobile-responsive stacked layout.
+
+### Note (`note.html`)
+
+Dedicated editor page with rich-text toolbar, Ctrl+S / Cmd+S save, auto-save, and a per-note file drop zone. On mobile, the editor sits above the file panel with internal scrolling.
+
+### Transfer (`transfer.html`)
+
+Two modes:
+
+1. **Direct** — scan for online devices and send files via server relay
+2. **Code** — upload files, receive a shareable code, auto-expires after 5 minutes
 
 ---
 
@@ -22,246 +66,174 @@ The DropLock frontend is a pure HTML/CSS/JavaScript single-page-style web applic
 
 ```
 droplock/
-├── index.html          # Homepage — Vault access terminal
-├── locker.html         # Private locker — notes, files, settings
-├── transfer.html       # File transfer — Direct P2P & Encrypted Code modes
-├── about.html          # How-to-use guide & platform overview
-├── privacy.html        # Privacy policy
-├── manifesto.html      # Redirects to privacy.html
-├── recovery.html       # Account recovery redirect/flow
-├── app.js              # Shared JavaScript — theme, canvas, transitions, tour
-├── style.css           # Full design system — 4800+ lines, component-based
+├── index.html
+├── locker.html
+├── note.html
+├── transfer.html
+├── about.html
+├── privacy.html
+├── manifesto.html          # redirects to privacy.html
+├── recovery.html
+├── app.js                  # shared logic — theme, transfers, transitions, tour
+├── style.css               # design system (~4800 lines)
+├── config.js               # API base URL resolution
 └── images/
-    ├── DropLock_logo-.webp       # Dark mode logo
-    ├── droplock-black-logo.webp  # Light mode logo
-    ├── droplock-icon.png         # Favicon (PNG)
-    ├── favicon.ico               # Favicon (ICO for legacy browsers)
-    └── round logo.png            # Developer portrait
+    ├── DropLock_logo-.webp
+    ├── droplock-black-logo.webp
+    ├── droplock-icon.png
+    └── favicon.ico
 ```
-
----
-
-## Pages
-
-### `index.html` — The Terminal (Homepage)
-The entry point for the entire platform. Users type a **Locker Name** and click **ACCESS LOCKER**. The page prompts for a password via modal and either opens an existing locker or creates a new one.
-
-**Key elements:**
-- Animated canvas background (dot-grid mesh network)
-- Vault access card with locker name input
-- Password modal with locker create/open flow
-- Recent vaults panel (from `localStorage`)
-- Account recovery modal (OTP via email)
-- System tour powered by Driver.js
-
-### `locker.html` — The Private Locker
-The main working environment after login. The layout is a three-panel interface.
-
-**Panels:**
-| Panel | Description |
-|-------|-------------|
-| Left Sidebar | Navigation tabs: NOTES / FILES / SETTINGS. Theme toggle at the bottom. |
-| Centre Editor | Rich `contentEditable` note editor with per-note tabs |
-| Right Column | File vault — drag-and-drop upload zone and asset list |
-
-**Features:**
-- Multi-note tabbed editor
-- Ctrl+S keyboard shortcut to save
-- Auto-save every 30 seconds with visual "AUTO-SAVED" flash
-- File upload up to **2 GB** per file
-- Per-note file scoping
-- Change password, set recovery email, delete account (Settings dropdown)
-- Light/Dark theme toggle in sidebar
-
-### `transfer.html` — File Transfer
-Two transfer modes selectable from the left sidebar:
-1. **Direct P2P** — Radar-based device discovery, real-time connections
-2. **Encrypted Code** — Upload files, receive a 6-digit code, auto-deleted after 5 minutes
-
-### `about.html` — How It Works
-A full explainer of all platform features using a brutalist editorial layout.
-
-### `privacy.html` — Privacy Policy
-Four-section legal privacy policy styled to match the platform aesthetic.
-
----
-
-## Core JavaScript (`app.js`)
-
-`app.js` is loaded on every page and handles all shared functionality.
-
-### Sections
-
-| Responsibility | Description |
-|----------------|-------------|
-| **Canvas Background** | Animated dot-grid mesh that reacts to theme colour |
-| **Theme Persistence** | Reads/writes `droplock.theme` key in `localStorage` |
-| **Logo Swap** | Switches between dark/light logo on theme change |
-| **Page Transitions** | Intercepts internal `<a href>` clicks, fades body out before navigating |
-| **System Tour** | Driver.js-powered onboarding walkthrough |
-| **Transfer UI** | P2P radar scan, device list, file staging, accept/reject incoming |
-| **Encrypted Transfer** | File staging, code generation, code redemption & download |
-
-### Key Constants & Storage Keys
-
-```javascript
-const THEME_KEY = 'droplock.theme';          // Saved theme ('light' | 'dark')
-window.__DROPLOCK_API_BASE_URL               // Set in each page's <script> tag
-```
-
-### Page Transition
-
-All `<a href>` links pointing to internal pages are intercepted. A `.page-exit` CSS class is applied to `document.body`, triggering a fade-out. After 200ms the browser navigates to the target URL. Each page fades in via `@keyframes pageFadeIn` on load.
-
----
-
-## Design System (`style.css`)
-
-The stylesheet is structured around CSS custom properties (design tokens) and a component-based class system.
-
-### Design Tokens (`:root`)
-
-```css
---cyan: #00e5ff          /* Primary accent */
---bg-dark: #070707       /* Page background */
---card-bg: rgba(15,15,15,0.85)
---border-color: #333
---text-main: #ffffff
---text-dim: #bbbbbb
---font-mono: 'Space Mono', monospace
---font-sans: 'Inter', sans-serif
-```
-
-### Light Mode Override (`body.light-mode`)
-
-```css
---bg-dark: #f0f0f0
---card-bg: #ffffff
---border-color: #000000  /* Pure black outlines — brutalist aesthetic */
---text-main: #000000
---cyan: #008b9b
-```
-
-### Key Component Classes
-
-| Class | Description |
-|-------|-------------|
-| `.vault-card` | Main login card on homepage |
-| `.locker-sidebar` | Left nav panel inside the locker |
-| `.locker-editor-wrapper` | Central note editing panel |
-| `.locker-right-column` | File vault panel |
-| `.asset-card` | Individual file card |
-| `.asset-dropzone` | Drag-and-drop file area |
-| `.transfer-sidebar` | Left nav panel on transfer page |
-| `.grid-*` | About-page section layout classes |
-| `.void-*` | Privacy-page section layout classes |
-
----
-
-## Theme System
-
-The theme is globally managed through `localStorage`:
-
-1. On every page load, `app.js` reads `localStorage.getItem('droplock.theme')`.
-2. If the value is `'light'`, `body.light-mode` is added immediately before page render (no flicker).
-3. The toggle button (on `index.html`, `transfer.html`, `about.html` header, and `locker.html` sidebar) calls `body.classList.toggle('light-mode')` and writes back to `localStorage`.
-
----
-
-## Page Transitions
-
-```
-User clicks link → JS intercepts → body.page-exit class added
-  → CSS transition: opacity 0, translateY(-4px) over 180ms
-  → setTimeout 200ms → browser navigates
-  → new page loads → body@keyframes pageFadeIn: opacity 0→1, translateY(6px→0) over 250ms
-```
-
----
-
-## API Integration
-
-The frontend connects to the Go backend via a single base URL:
-
-```html
-<!-- Set in each HTML page's <head> -->
-<script>window.__DROPLOCK_API_BASE_URL = 'https://your-backend.onrender.com';</script>
-```
-
-All API calls use `fetch()` with JSON bodies. The base URL is accessed via:
-```javascript
-const API_BASE = window.__DROPLOCK_API_BASE_URL || 'http://localhost:8080';
-```
-
-### Key Endpoints Used
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/locker/check` | GET | Check if a locker exists |
-| `/api/locker/create` | POST | Create a new locker |
-| `/api/locker/open` | POST | Authenticate and open a locker |
-| `/api/locker/notes` | POST | Save a note |
-| `/api/locker/notes/delete` | POST | Delete a note |
-| `/api/locker/files/upload` | POST | Upload a file (multipart/form-data) |
-| `/api/locker/files/download` | GET | Download a file |
-| `/api/locker/files/delete` | POST | Delete a file |
-| `/api/locker/change-password` | POST | Change locker password |
-| `/api/locker/set-email` | POST | Set recovery email |
-| `/api/locker/recover/send-code` | POST | Send OTP to recovery email |
-| `/api/locker/recover/verify-code` | POST | Verify OTP |
-| `/api/locker/recover/reset-password` | POST | Reset password with token |
-| `/api/presence/register` | POST | Register a P2P session |
-| `/api/presence/heartbeat` | POST | Keep session alive |
-| `/api/devices/online` | GET | List online devices |
-| `/api/transfers/encrypted/upload` | POST | Upload encrypted transfer |
-| `/api/transfers/encrypted/check` | GET | Check code info |
-| `/api/transfers/encrypted/download` | GET | Download via code |
 
 ---
 
 ## Configuration
 
-| Setting | Where | Value |
-|---------|-------|-------|
-| Backend API URL | Each HTML `<head>` | `window.__DROPLOCK_API_BASE_URL` |
-| Theme preference | `localStorage` | Key: `droplock.theme` |
-| Session password | `sessionStorage` | Key: `droplock.lockerPassword:<name>` |
-| Recent vaults | `localStorage` | Key: `droplock.recentVaults` |
+API base URL resolution (`config.js`):
+
+1. `?api=` query parameter → saved to `localStorage`
+2. `localStorage.droplock.apiBaseUrl`
+3. Same-origin when hosted on Render or `localhost:8080`
+4. Fallback: `https://droplock-backend-vesm.onrender.com`
+
+```javascript
+// Used by all pages after config.js loads
+window.__DROPLOCK_API_BASE_URL
+```
+
+Force local backend when using a static dev server:
+
+```
+http://localhost:3000/?api=local
+```
+
+---
+
+## Client Storage
+
+| Key | Storage | Purpose |
+|-----|---------|---------|
+| `droplock.theme` | localStorage | Dark / light mode |
+| `droplock.recentVaults` | localStorage | Recent locker names on entry page |
+| `droplock.apiBaseUrl` | localStorage | API override |
+| `droplock.deviceName` | localStorage | P2P device display name |
+| `droplock.lockerCache:{name}` | localStorage | Notes, files, tombstones for instant load |
+| `droplock.lockerToken:{name}` | sessionStorage | Post-login session token |
+| `droplock.lockerPassword:{name}` | sessionStorage | Password for change-password flow |
+| `droplock.sessionId` | sessionStorage | P2P presence session ID |
+| `droplock.hasEmail:{name}` | sessionStorage | Recovery email nudge visibility |
+
+---
+
+## Authentication Flow
+
+1. User submits locker name and password on `index.html`
+2. `POST /api/locker/check` determines create vs unlock
+3. `POST /api/locker/create` or `POST /api/locker/open`
+4. On success, `lockerToken` is stored in `sessionStorage`
+5. Subsequent requests send `X-Locker-Token` — password is not resent
+6. Redirect to `locker.html?name={name}`
+
+---
+
+## API Integration
+
+All requests use `fetch()` with JSON bodies unless uploading files (multipart/form-data).
+
+### Locker
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/locker/check` | POST | Check if locker exists |
+| `/api/locker/create` | POST | Create locker |
+| `/api/locker/open` | POST | Authenticate and receive token |
+| `/api/locker/notes` | GET / POST | List or save notes |
+| `/api/locker/notes/delete` | POST | Delete note |
+| `/api/locker/files` | GET | List files |
+| `/api/locker/files/upload` | POST | Upload file |
+| `/api/locker/files/download` | GET / POST | Download file |
+| `/api/locker/files/delete` | POST | Delete file |
+| `/api/locker/change-password` | POST | Change password |
+| `/api/locker/set-email` | POST | Set recovery email |
+| `/api/locker/delete` | POST | Delete locker |
+
+### Transfer
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/presence/register` | POST | Register device session |
+| `/api/presence/heartbeat` | POST | Keep session alive |
+| `/api/devices/online` | GET | List online devices |
+| `/api/transfers` | POST | Send files to a device |
+| `/api/transfers/inbox` | GET | Poll incoming transfers |
+| `/api/transfers/encrypted/upload` | POST | Upload for code transfer |
+| `/api/transfers/encrypted/check` | GET | Check code metadata |
+| `/api/transfers/encrypted/download` | GET | Download via code |
+
+### Recovery
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/locker/recover/send-code` | POST | Send OTP to recovery email |
+| `/api/locker/recover/verify-code` | POST | Verify OTP |
+| `/api/locker/recover/reset-password` | POST | Reset password |
+
+Full API reference: [`droplock-backend/README.md`](../droplock-backend/README.md) and [`XP`](../XP).
+
+---
+
+## Design System
+
+CSS custom properties in `style.css`:
+
+```css
+--cyan: #00e5ff;
+--bg-dark: #070707;
+--card-bg: rgba(15, 15, 15, 0.85);
+--border-color: #333;
+--text-main: #ffffff;
+--font-mono: 'Space Mono', monospace;
+--font-sans: 'Inter', sans-serif;
+```
+
+Light mode (`body.light-mode`) swaps to a high-contrast brutalist palette with black borders on white cards.
+
+Shared behaviour in `app.js`:
+
+- Animated canvas background
+- Theme persistence and logo swap
+- Page fade transitions on internal navigation
+- P2P radar and encrypted transfer UI
+- Driver.js onboarding tour
 
 ---
 
 ## Running Locally
 
-No build step is required. The frontend is pure static HTML/CSS/JS.
+**Option 1 — via the Go backend (recommended)**
 
-**Option 1 — Served by the backend:**
 ```bash
-# The Go backend automatically serves the droplock/ folder
-cd droplock-backend
-go run cmd/server/main.go
-# Then open http://localhost:8080 in your browser
+cd ../droplock-backend
+go run ./cmd/server
+# Open http://localhost:8080
 ```
 
-**Option 2 — Direct file access:**
+**Option 2 — static server with remote API**
+
 ```bash
-# Just open index.html in your browser directly
-# (API calls will point to localhost:8080)
+npx serve .
+# Open http://localhost:3000/?api=local  (if backend runs on :8080)
 ```
 
-**Option 3 — VS Code Live Server / any static server:**
-```bash
-npx serve ./droplock
-# Open http://localhost:3000
-```
+No install or build step is required for the frontend itself.
 
 ---
 
 ## Browser Support
 
-| Browser | Status |
-|---------|--------|
-| Chrome 90+ | ✅ Full support |
-| Firefox 88+ | ✅ Full support |
-| Safari 15+ | ✅ Full support |
-| Edge 90+ | ✅ Full support |
-| IE 11 | ❌ Not supported |
+| Browser | Support |
+|---------|---------|
+| Chrome 90+ | Full |
+| Firefox 88+ | Full |
+| Safari 15+ | Full |
+| Edge 90+ | Full |
+| IE 11 | Not supported |

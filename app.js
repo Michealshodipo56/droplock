@@ -543,14 +543,7 @@ initRecoveryModal();
       }
       showAccessModal();
     } catch (err) {
-      // Backend unavailable — show modal in create mode as fallback
-      pendingLockerExists = false;
-      if (accessModalIcon) accessModalIcon.style.display = 'flex';
-      accessModalTitle.innerText = 'NEW LOCKER';
-      accessModalMessage.innerText = `"${name}" hasn't been used yet. Enter a PIN or password to create your private locker.`;
-      accessPasswordInput.placeholder = 'Create a PIN or password';
-      submitAccessBtn.innerText = 'CREATE LOCKER';
-      showAccessModal();
+      showError('Could not reach the server. Check your connection and try again.');
     }
   });
 
@@ -566,9 +559,9 @@ initRecoveryModal();
 
     let res;
     try {
+      const fetchFn = window.DropLockAPI?.fetchWithRetry || fetch;
       if (pendingLockerExists) {
-        // Open existing locker
-        res = await fetch(apiUrl('/api/locker/open'), {
+        res = await fetchFn(apiUrl('/api/locker/open'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name: pendingLockerName, password })
@@ -600,6 +593,8 @@ initRecoveryModal();
             } else {
               showError('ERROR: TOO_MANY_ATTEMPTS. USE RECOVER ACCOUNT OPTION.');
             }
+          } else if (res.status >= 500) {
+            showError('Server is waking up. Please wait a moment and try again.');
           } else {
             showError('ERROR: INVALID_PASSWORD');
           }
@@ -608,8 +603,7 @@ initRecoveryModal();
           return;
         }
       } else {
-        // Create new locker
-        res = await fetch(apiUrl('/api/locker/create'), {
+        res = await fetchFn(apiUrl('/api/locker/create'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name: pendingLockerName, password })
@@ -617,7 +611,9 @@ initRecoveryModal();
         if (!res.ok) {
           const errText = await res.text();
           if (res.status === 409) {
-            showError('ERROR: LOCKER_ALREADY_EXISTS');
+            showError('This locker already exists. Close this dialog and try again — it will show UNLOCK.');
+          } else if (res.status >= 500) {
+            showError('Server is waking up. Please wait a moment and try again.');
           } else {
             showError('ERROR: CREATION_FAILED');
           }
@@ -645,7 +641,7 @@ initRecoveryModal();
         window.location.href = `locker.html?name=${encodeURIComponent(pendingLockerName)}`;
       }, 200);
     } catch (err) {
-      showError('ERROR: NETWORK_ERROR');
+      showError('Could not reach the server. Check your connection and try again.');
       submitAccessBtn.disabled = false;
       submitAccessBtn.innerText = pendingLockerExists ? 'UNLOCK' : 'CREATE LOCKER';
     }
@@ -831,14 +827,17 @@ function apiUrl(path) {
 }
 
 async function postJSON(path, payload, options = {}) {
-  const res = await fetch(apiUrl(path), {
+  const fetchFn = window.DropLockAPI?.fetchWithRetry || fetch;
+  const res = await fetchFn(apiUrl(path), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
     keepalive: Boolean(options.keepalive)
   });
   if (!res.ok) {
-    throw new Error(`Request failed: ${res.status}`);
+    const err = new Error(`Request failed: ${res.status}`);
+    err.status = res.status;
+    throw err;
   }
   return res;
 }
