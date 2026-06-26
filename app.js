@@ -478,16 +478,25 @@ initRecoveryModal();
   const accessPasswordInput = document.getElementById('access-password-input');
   const accessModalError = document.getElementById('access-modal-error');
   const submitAccessBtn = document.getElementById('submit-access-btn');
+  const vaultStatusEl = document.getElementById('status-display');
 
   if (!accessBtn || !lockerNameInput || !accessModal) return;
 
   let pendingLockerName = '';
   let pendingLockerExists = false;
 
+  function setVaultStatus(msg, isError) {
+    if (!vaultStatusEl) return;
+    vaultStatusEl.textContent = msg || '';
+    vaultStatusEl.style.color = isError ? '#ff6b6b' : '';
+    vaultStatusEl.style.display = msg ? 'block' : 'none';
+  }
+
   function showAccessModal() {
     accessModal.classList.add('active');
     accessPasswordInput.value = '';
     accessModalError.style.display = 'none';
+    setVaultStatus('');
     accessPasswordInput.focus();
   }
 
@@ -500,6 +509,9 @@ initRecoveryModal();
   function showError(msg) {
     accessModalError.innerText = msg;
     accessModalError.style.display = 'block';
+    if (!accessModal.classList.contains('active')) {
+      showAccessModal();
+    }
   }
 
   function saveToRecentVaults(name) {
@@ -522,11 +534,14 @@ initRecoveryModal();
     }
 
     pendingLockerName = name;
+    setVaultStatus('Checking locker…', false);
+    accessBtn.disabled = true;
 
     try {
       const res = await postJSON('/api/locker/check', { name });
       const body = await res.json();
       pendingLockerExists = body.exists;
+      setVaultStatus('');
 
       if (pendingLockerExists) {
         if (accessModalIcon) accessModalIcon.style.display = 'none';
@@ -543,7 +558,17 @@ initRecoveryModal();
       }
       showAccessModal();
     } catch (err) {
-      showError('Could not reach the server. Check your connection and try again.');
+      setVaultStatus('Could not reach the server. Check your connection and try again.', true);
+      showError('Server unreachable. You can still try your password below — use UNLOCK if this locker already exists.');
+      pendingLockerExists = true;
+      if (accessModalIcon) accessModalIcon.style.display = 'none';
+      accessModalTitle.innerText = 'UNLOCK LOCKER';
+      accessModalMessage.innerText = `Enter your password for "${name}".`;
+      accessPasswordInput.placeholder = 'Password';
+      submitAccessBtn.innerText = 'UNLOCK';
+      showAccessModal();
+    } finally {
+      accessBtn.disabled = false;
     }
   });
 
@@ -770,6 +795,14 @@ const tourSkipBtn = document.getElementById('tour-skip');
 const myDeviceNameEls = document.querySelectorAll('[data-my-device-name]');
 const identityPrefixes = ['NODE', 'TERMINAL', 'VAULT', 'LINK', 'GATEWAY', 'CORE'];
 const DEVICE_NAME_STORAGE_KEY = 'droplock.deviceName';
+
+function pick(list) {
+  return list[Math.floor(Math.random() * list.length)];
+}
+
+function randInt(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
 
 function generateDeviceName() {
   return `${pick(identityPrefixes)}_${randInt(100, 1000)}`;
