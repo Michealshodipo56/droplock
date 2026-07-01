@@ -1437,16 +1437,13 @@ body.light-mode .lk-upgrade-plan {
 }
 .lk-upgrade-plan-row strong { color: var(--text); }
 
-/* Locker page: fill viewport, panels scroll internally */
+/* Locker page: allow natural scrolling when content overflows */
 body.lk-locker-page {
-  height: 100vh;
-  max-height: 100vh;
-  overflow: hidden;
+  min-height: 100vh;
 }
 .lk-locker-page .lk-main {
   flex: 1;
   min-height: 0;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
   padding: 24px 0 16px;
@@ -1476,11 +1473,9 @@ body.lk-locker-page {
 .lk-panel {
   background: var(--bg); border-radius: var(--radius);
   box-shadow: var(--neu-deep); border: 1px solid rgba(255,255,255,0.1);
-  overflow: hidden;
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  height: 100%;
+  min-height: 400px;
 }
 body.light-mode .lk-panel { border-color: rgba(0,0,0,0.07); }
 
@@ -1495,7 +1490,7 @@ body.light-mode .lk-panel { border-color: rgba(0,0,0,0.07); }
   min-height: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow-y: auto;
 }
 body.light-mode .lk-panel-header { border-bottom-color: rgba(0,0,0,0.06); }
 
@@ -1759,7 +1754,12 @@ body.light-mode .lk-footer { border-top-color: rgba(0,0,0,0.08); }
 .lk-footer-copy { color: var(--text-muted); margin-left: auto; }
 
 @media (max-width: 760px) {
-  .lk-workspace { grid-template-columns: 1fr; }
+  .lk-workspace { 
+    grid-template-columns: 1fr; 
+  }
+  .lk-panel {
+    min-height: 500px;
+  }
   .lk-shell { padding: 0 16px; }
   .lk-header { padding: 0 12px; height: 52px; }
   .lk-logo { margin-right: 12px; font-size: 0.95rem; }
@@ -1769,9 +1769,9 @@ body.light-mode .lk-footer { border-top-color: rgba(0,0,0,0.08); }
   .lk-footer-copy { margin-left: 0; font-size: 0.72rem; }
   .lk-footer-nav { gap: 12px; }
   .lk-locker-page .lk-workspace {
-    grid-template-rows: minmax(0, 1.15fr) minmax(0, 0.85fr);
-    overflow: hidden;
-    min-height: 0;
+    grid-template-rows: auto auto;
+    gap: 20px;
+    min-height: 600px;
   }
   .lk-locker-page .lk-footer {
     display: none;
