@@ -1758,7 +1758,9 @@ body.light-mode .lk-footer { border-top-color: rgba(0,0,0,0.08); }
     grid-template-columns: 1fr; 
   }
   .lk-panel {
-    min-height: 500px;
+    height: auto;
+    min-height: 200px;
+    max-height: 500px;
   }
   .lk-shell { padding: 0 16px; }
   .lk-header { padding: 0 12px; height: 52px; }
