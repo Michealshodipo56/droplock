@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 
 # The generic sitemap location for search engines
-Sitemap: /sitemap.xml
+Sitemap: https://droplock.vercel.app/sitemap.xml
