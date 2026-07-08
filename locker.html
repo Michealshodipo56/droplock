@@ -20,7 +20,7 @@
   <script src="config.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.2.7/purify.min.js" integrity="sha512-78KH17QLT5e55GJqP76vutp1D2iAoy06WcYBXB6iBCsmO6wWzx0Qdg8EDpm8mKXv68BcvHOyeeP4wxAL==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 </head>
-<body class="lk-body lk-locker-page">
+<body class="lk-body lk-locker-page lk-auth-pending">
 
   <!-- ── Header ──────────────────────────────────────────── -->
   <header class="lk-header">
@@ -841,113 +841,51 @@
     // Apply stored theme
     try { if (localStorage.getItem('droplock.theme') === 'light') document.body.classList.add('light-mode'); } catch(_) {}
 
-    // Bind UI first so the cached view is interactive immediately
     bindDropzone();
 
-    // Pull session password (set when user opened locker from home page) and render cached content NOW
     const tokenKey = 'droplock.lockerToken:' + lockerName;
     const passwordKey = 'droplock.lockerPassword:' + lockerName;
+    let storedPassword = (window.DropLockAPI?.getLockerPassword(lockerName) || sessionStorage.getItem(passwordKey) || '').trim();
     lockerToken = (window.DropLockAPI?.getLockerToken(lockerName) || sessionStorage.getItem(tokenKey) || '').trim();
     authState.token = lockerToken;
-    let storedPassword = (window.DropLockAPI?.getLockerPassword(lockerName) || sessionStorage.getItem(passwordKey) || '').trim();
 
-    const hasCached = hydrateFromCache();
-    if (hasCached) {
-      setSyncLabel(lastSynced ? `Last Synced: ${Math.floor((Date.now() - lastSynced)/60000)} min ago` : 'Cached · syncing…');
-    } else {
-      setSyncLabel('Connecting…');
-    }
+    setSyncLabel('Verifying access…');
 
-    // Auth (verifies password and then loads fresh data in background)
-    async function tryOpen(password) {
-      try {
-        const fetchFn = window.DropLockAPI?.fetchWithRetry || fetch;
-        const res = await fetchFn(apiUrl("/api/locker/open"), {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: lockerName, password })
-        });
-        if (!res.ok) return { ok: false, status: res.status };
-        const data = await res.json().catch(() => ({}));
-        const token = (data.lockerToken || "").trim();
-        return { ok: true, token };
-      } catch (err) {
-        return { ok: false, error: err };
+    function denyLockerAccess() {
+      const returnPath = window.location.pathname.split('/').pop() + window.location.search;
+      if (window.DropLockAPI?.redirectToLockerAuth) {
+        window.DropLockAPI.redirectToLockerAuth(lockerName, returnPath);
+      } else {
+        window.location.replace(`index.html?locker=${encodeURIComponent(lockerName)}`);
       }
     }
 
-    async function ensureLockerSession() {
-      // 1. Try stored password first (from index page redirect or prior session)
-      if (storedPassword) {
-        const r = await tryOpen(storedPassword);
-        if (r.ok) {
-          if (r.token) {
-            lockerToken = r.token;
-            authState.token = r.token;
-            sessionStorage.setItem(tokenKey, lockerToken);
-            if (window.DropLockAPI?.setLockerToken) window.DropLockAPI.setLockerToken(lockerName, lockerToken);
-          }
-          // Success — keep password in sessionStorage for the change-password flow only
-          sessionStorage.setItem(passwordKey, storedPassword);
-          return true;
-        }
+    (async function boot() {
+      const auth = window.DropLockAPI?.ensureAuthenticatedLocker
+        ? await window.DropLockAPI.ensureAuthenticatedLocker(lockerName)
+        : { ok: false };
+
+      if (!auth.ok) {
+        denyLockerAccess();
+        return;
       }
 
-      // 2. Fallback to prompt
-      for (let i = 0; i < 3; i++) {
-        const entered = prompt(`Password for locker "${lockerName}"`);
-        if (entered === null) return false; // user cancelled
-        const password = entered.trim();
-        if (!password) continue;
-        const r = await tryOpen(password);
-        if (!r.ok) {
-          if (r.status === 401) { alert("Wrong password."); continue; }
-          alert("Couldn't reach the locker. Please try again.");
-          return false;
-        }
-        storedPassword = password;
-        sessionStorage.setItem(passwordKey, password);
-        if (r.token) {
-          lockerToken = r.token;
-          authState.token = r.token;
-          sessionStorage.setItem(tokenKey, lockerToken);
-          if (window.DropLockAPI?.setLockerToken) window.DropLockAPI.setLockerToken(lockerName, lockerToken);
-        }
-        return true;
-      }
-      return false;
-    }
+      lockerToken = auth.token || lockerToken;
+      authState.token = lockerToken;
+      storedPassword = window.DropLockAPI?.getLockerPassword(lockerName) || storedPassword;
+      document.body.classList.remove('lk-auth-pending');
 
-    // Background sync — does not block the UI when cache is shown
-    (async function backgroundSync() {
-      // If we have neither a token nor a stored password, we must authenticate first
-      if (!lockerToken && !storedPassword) {
-        const ok = await ensureLockerSession();
-        if (!ok) {
-          if (hasCached) { setSyncLabel('Offline · showing cached'); return; }
-          window.location.href = 'index.html';
-          return;
-        }
-      }
-
-      // Try to load data. If it fails because the token/session is stale, re-auth once and retry.
       try {
         await loadData();
         await refreshSecureNudge();
       } catch (err) {
-        // Clear stale token and try password again
-        lockerToken = '';
-        sessionStorage.removeItem(tokenKey);
-        const ok = await ensureLockerSession();
-        if (!ok) {
-          if (hasCached) { setSyncLabel('Sync failed · showing cached'); return; }
+        const hasCached = hydrateFromCache();
+        if (hasCached) {
+          setSyncLabel('Offline · showing cached');
+        } else {
           alert('Unable to load locker data.');
-          return;
+          setSyncLabel('Load failed');
         }
-        try {
-          await loadData();
-          await refreshSecureNudge();
-        } catch (_) { setSyncLabel(hasCached ? 'Sync failed · showing cached' : 'Load failed'); }
       }
     })();
 

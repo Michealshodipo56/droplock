@@ -113,6 +113,48 @@
     } catch (_) {}
   }
 
+  function clearLockerSession(lockerName) {
+    try {
+      sessionStorage.removeItem(lockerTokenKey(lockerName));
+      sessionStorage.removeItem(lockerPasswordKey(lockerName));
+    } catch (_) {}
+  }
+
+  function redirectToLockerAuth(lockerName, returnPath) {
+    var params = new URLSearchParams();
+    params.set('locker', lockerName);
+    if (returnPath) params.set('return', returnPath);
+    window.location.replace('index.html?' + params.toString());
+  }
+
+  async function ensureAuthenticatedLocker(lockerName) {
+    var token = getLockerToken(lockerName);
+    var password = getLockerPassword(lockerName);
+    var state = { token: token };
+
+    if (token) {
+      try {
+        var res = await lockerFetch(
+          lockerName,
+          '/api/locker/notes?name=' + encodeURIComponent(lockerName),
+          {},
+          state,
+          false
+        );
+        if (res.ok) {
+          return { ok: true, token: state.token || token };
+        }
+      } catch (_) {}
+    }
+
+    if (password) {
+      var newToken = await refreshLockerToken(lockerName, password);
+      if (newToken) return { ok: true, token: newToken };
+    }
+
+    return { ok: false };
+  }
+
   async function refreshLockerToken(lockerName, password) {
     var pw = (password || getLockerPassword(lockerName) || '').trim();
     if (!pw) return '';
@@ -169,6 +211,9 @@
     getLockerPassword: getLockerPassword,
     getLockerToken: getLockerToken,
     setLockerToken: setLockerToken,
+    clearLockerSession: clearLockerSession,
+    redirectToLockerAuth: redirectToLockerAuth,
+    ensureAuthenticatedLocker: ensureAuthenticatedLocker,
     refreshLockerToken: refreshLockerToken,
     lockerFetch: lockerFetch,
     lockerFetchJSON: lockerFetchJSON

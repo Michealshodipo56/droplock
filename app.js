@@ -660,10 +660,18 @@ initRecoveryModal();
       } catch (e) {}
       saveToRecentVaults(pendingLockerName);
       
+      const returnPath = (() => {
+        try { return (sessionStorage.getItem('droplock.authReturn') || '').trim(); }
+        catch (_) { return ''; }
+      })();
+      if (returnPath) {
+        try { sessionStorage.removeItem('droplock.authReturn'); } catch (_) {}
+      }
+
       // Add page-exit class for smooth transition and avoid showing homepage
       document.body.classList.add('page-exit');
       setTimeout(() => {
-        window.location.href = `locker.html?name=${encodeURIComponent(pendingLockerName)}`;
+        window.location.href = returnPath || `locker.html?name=${encodeURIComponent(pendingLockerName)}`;
       }, 200);
     } catch (err) {
       showError('Could not reach the server. Check your connection and try again.');
@@ -692,6 +700,17 @@ initRecoveryModal();
   accessModal.addEventListener('click', (e) => {
     if (e.target === accessModal) hideAccessModal();
   });
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const prefillLocker = (urlParams.get('locker') || urlParams.get('name') || '').trim();
+  const returnPath = (urlParams.get('return') || '').trim();
+  if (prefillLocker) {
+    lockerNameInput.value = prefillLocker;
+    if (returnPath) {
+      try { sessionStorage.setItem('droplock.authReturn', returnPath); } catch (_) {}
+    }
+    accessBtn.click();
+  }
 })();
 
 // --- Recent Vaults Logic ---
@@ -740,6 +759,14 @@ initRecoveryModal();
       btn.innerText = name;
       btn.addEventListener('click', () => {
         recentModal.classList.remove('active');
+        if (window.DropLockAPI?.clearLockerSession) {
+          window.DropLockAPI.clearLockerSession(name);
+        } else {
+          try {
+            sessionStorage.removeItem(`droplock.lockerToken:${name}`);
+            sessionStorage.removeItem(`droplock.lockerPassword:${name}`);
+          } catch (e) {}
+        }
         const lockerNameInput = document.getElementById('locker-name-input');
         const accessBtn = document.getElementById('access-locker-btn');
         if (lockerNameInput && accessBtn) {

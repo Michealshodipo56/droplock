@@ -209,10 +209,28 @@
       return res.json();
     }
 
-    // If no token, redirect to locker page to re-authenticate
-    if (!authState.token && !window.DropLockAPI?.getLockerPassword(lockerName)) {
-      window.location.href = `locker.html?name=${encodeURIComponent(lockerName)}`;
-      return;
+    // ── Auth (required before any note content is shown) ─
+    let authVerified = false;
+
+    async function requireNoteAuth() {
+      const auth = window.DropLockAPI?.ensureAuthenticatedLocker
+        ? await window.DropLockAPI.ensureAuthenticatedLocker(lockerName)
+        : { ok: false };
+
+      if (!auth.ok) {
+        const returnPath = window.location.pathname.split('/').pop() + window.location.search;
+        if (window.DropLockAPI?.redirectToLockerAuth) {
+          window.DropLockAPI.redirectToLockerAuth(lockerName, returnPath);
+        } else {
+          window.location.replace(`index.html?locker=${encodeURIComponent(lockerName)}&return=${encodeURIComponent(returnPath)}`);
+        }
+        return false;
+      }
+
+      lockerToken = auth.token || lockerToken;
+      authState.token = lockerToken;
+      authVerified = true;
+      return true;
     }
 
     // ── State ────────────────────────────────────────────
@@ -220,6 +238,54 @@
     let noteFiles  = [];
     let currentNote = null;
     let currentFontSize = 3;
+    let isDirty = false;
+
+    function markDirty() {
+      if (!authVerified) return;
+      const title = titleInput.value.trim() || 'Untitled';
+      const content = DOMPurify.sanitize(editor.innerHTML);
+      isDirty = title !== (currentNote?.title || 'Untitled').trim() ||
+        content !== (currentNote?.content || '');
+    }
+
+    function updateSavedSnapshot() {
+      isDirty = false;
+    }
+
+    function hasUnsavedChanges() {
+      const title = titleInput.value.trim() || 'Untitled';
+      const content = DOMPurify.sanitize(editor.innerHTML);
+      return title !== (currentNote?.title || 'Untitled').trim() ||
+        content !== (currentNote?.content || '');
+    }
+
+    function confirmLeaveIfDirty() {
+      if (!hasUnsavedChanges()) return true;
+      return confirm('You have unsaved changes. Leave without saving?');
+    }
+
+    function bindUnsavedGuards() {
+      titleInput.addEventListener('input', markDirty);
+      editor.addEventListener('input', markDirty);
+
+      window.addEventListener('beforeunload', (e) => {
+        if (!hasUnsavedChanges()) return;
+        e.preventDefault();
+        e.returnValue = '';
+      });
+
+      document.querySelectorAll('a[href]').forEach((link) => {
+        const href = link.getAttribute('href');
+        if (!href || href.startsWith('#') || href.startsWith('http') || href.startsWith('//')) return;
+        link.addEventListener('click', (e) => {
+          if (!hasUnsavedChanges()) return;
+          if (!confirmLeaveIfDirty()) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+          }
+        }, true);
+      });
+    }
 
     // ── Cache key (shared with locker.html) ─────────────
     const CACHE_KEY = `droplock.lockerCache:${lockerName}`;
@@ -419,15 +485,6 @@
         const note = allNotes.find(n => n.id === noteId);
 
         if (!note) {
-          const cached = loadLockerCache();
-          const cn = cached?.notes?.find(n => n.id === noteId);
-          if (cn) {
-            currentNote = { id: cn.id, title: cn.title || '', content: cn.content || '' };
-            titleInput.value = currentNote.title;
-            editor.innerHTML = DOMPurify.sanitize(currentNote.content);
-            updateLockerCache(currentNote, undefined);
-            return;
-          }
           window.location.href = `locker.html?name=${encodeURIComponent(lockerName)}`;
           return;
         }
@@ -436,6 +493,7 @@
         editor.innerHTML = DOMPurify.sanitize(currentNote.content);
         updateLockerCache(currentNote, undefined);
       } catch (err) {
+        if (!authVerified) throw err;
         const cached = loadLockerCache();
         const cn = cached?.notes?.find(n => n.id === noteId);
         if (cn) {
@@ -506,6 +564,9 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name: lockerName, noteId: noteId, title, content, password }),
         });
+        currentNote.title = title;
+        currentNote.content = content;
+        updateSavedSnapshot();
         if (saveBtn) saveBtn.textContent = 'Saved';
         setTimeout(() => {
           if (saveBtn && !isSaving) saveBtn.textContent = 'Save';
@@ -583,14 +644,20 @@
 
     // ── Boot ─────────────────────────────────────────────
     bindDropzone();
+    bindUnsavedGuards();
+
+    const authed = await requireNoteAuth();
+    if (!authed) return;
+
     try {
       await Promise.all([fetchNote(), fetchNoteFiles()]);
     } catch (err) {
       console.error('Failed to load note page', err);
       alert('Could not load this note. Please try again.');
-      window.location.href = `locker.html?name=${encodeURIComponent(lockerName)}`;
+      window.location.href = `index.html?locker=${encodeURIComponent(lockerName)}`;
       return;
     }
+    updateSavedSnapshot();
     revealNotePage();
   })();
   </script>

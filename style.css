@@ -1963,6 +1963,11 @@ body.note-pg-loading .lk-main {
   visibility: hidden;
   pointer-events: none;
 }
+
+body.lk-auth-pending .lk-main {
+  visibility: hidden;
+  pointer-events: none;
+}
 .note-pg-loader {
   position: fixed;
   inset: 0;
