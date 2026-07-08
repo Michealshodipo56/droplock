@@ -1437,9 +1437,11 @@ body.light-mode .lk-upgrade-plan {
 }
 .lk-upgrade-plan-row strong { color: var(--text); }
 
-/* Locker page: allow natural scrolling when content overflows */
+/* Locker page: viewport-locked layout on desktop; panels scroll internally */
 body.lk-locker-page {
   min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
 }
 .lk-locker-page .lk-main {
   flex: 1;
@@ -1447,6 +1449,7 @@ body.lk-locker-page {
   display: flex;
   flex-direction: column;
   padding: 24px 0 16px;
+  overflow: hidden;
 }
 .lk-locker-page .lk-shell {
   flex: 1;
@@ -1460,6 +1463,19 @@ body.lk-locker-page {
   min-height: 0;
 }
 .lk-locker-page .lk-footer { flex-shrink: 0; }
+
+@media (min-width: 761px) {
+  .lk-locker-page .lk-workspace {
+    min-height: 280px;
+    align-items: stretch;
+  }
+  .lk-locker-page .lk-panel {
+    height: 100%;
+    min-height: 280px;
+    max-height: 100%;
+    overflow: hidden;
+  }
+}
 
 /* Workspace */
 .lk-workspace {
@@ -1475,7 +1491,7 @@ body.lk-locker-page {
   box-shadow: var(--neu-deep); border: 1px solid rgba(255,255,255,0.1);
   display: flex;
   flex-direction: column;
-  min-height: 400px;
+  min-height: 0;
 }
 body.light-mode .lk-panel { border-color: rgba(0,0,0,0.07); }
 
@@ -1576,7 +1592,7 @@ body.light-mode .lk-note-card { border-color: rgba(0,0,0,0.07); }
 
 /* File vault */
 .lk-files-panel-body {
-  overflow-y: auto;
+  overflow: hidden;
   -webkit-overflow-scrolling: touch;
 }
 .lk-dropzone {
@@ -1603,6 +1619,10 @@ body.light-mode .lk-dropzone { border-color: rgba(0,0,0,0.1); }
 
 /* File list rows */
 .lk-file-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   padding: 0 16px 16px;
   display: flex;
   flex-direction: column;
