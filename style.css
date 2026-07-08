@@ -1437,11 +1437,9 @@ body.light-mode .lk-upgrade-plan {
 }
 .lk-upgrade-plan-row strong { color: var(--text); }
 
-/* Locker page: viewport-locked layout on desktop; panels scroll internally */
+/* Locker page layout */
 body.lk-locker-page {
   min-height: 100vh;
-  height: 100vh;
-  overflow: hidden;
 }
 .lk-locker-page .lk-main {
   flex: 1;
@@ -1449,32 +1447,78 @@ body.lk-locker-page {
   display: flex;
   flex-direction: column;
   padding: 24px 0 16px;
-  overflow: hidden;
 }
 .lk-locker-page .lk-shell {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
 }
 .lk-locker-page .lk-title-row { flex-shrink: 0; }
 .lk-locker-page .lk-workspace {
   flex: 1;
   min-height: 0;
+  min-width: 0;
+  width: 100%;
 }
 .lk-locker-page .lk-footer { flex-shrink: 0; }
 
+/* Desktop: equal-height panels with internal scroll */
 @media (min-width: 761px) {
+  body.lk-locker-page {
+    height: 100vh;
+    overflow: hidden;
+  }
+  .lk-locker-page .lk-main {
+    overflow: hidden;
+  }
   .lk-locker-page .lk-workspace {
-    min-height: 280px;
+    min-height: 400px;
     align-items: stretch;
   }
   .lk-locker-page .lk-panel {
     height: 100%;
-    min-height: 280px;
+    min-height: 400px;
     max-height: 100%;
     overflow: hidden;
   }
+}
+
+/* Styled scrollbars inside vault panels */
+.lk-notes-list,
+.lk-file-list {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(88, 166, 255, 0.5) rgba(255, 255, 255, 0.06);
+}
+.lk-notes-list::-webkit-scrollbar,
+.lk-file-list::-webkit-scrollbar {
+  width: 6px;
+}
+.lk-notes-list::-webkit-scrollbar-track,
+.lk-file-list::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 999px;
+  margin: 4px 0;
+}
+.lk-notes-list::-webkit-scrollbar-thumb,
+.lk-file-list::-webkit-scrollbar-thumb {
+  background: rgba(88, 166, 255, 0.45);
+  border-radius: 999px;
+}
+.lk-notes-list::-webkit-scrollbar-thumb:hover,
+.lk-file-list::-webkit-scrollbar-thumb:hover {
+  background: rgba(88, 166, 255, 0.7);
+}
+body.light-mode .lk-notes-list,
+body.light-mode .lk-file-list {
+  scrollbar-color: rgba(88, 166, 255, 0.55) rgba(0, 0, 0, 0.08);
+}
+body.light-mode .lk-notes-list::-webkit-scrollbar-track,
+body.light-mode .lk-file-list::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.06);
 }
 
 /* Workspace */
@@ -1483,6 +1527,7 @@ body.lk-locker-page {
   grid-template-columns: 1fr 1fr;
   gap: 24px;
   align-items: stretch;
+  min-width: 0;
 }
 
 /* Panel */
@@ -1492,6 +1537,8 @@ body.lk-locker-page {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  min-width: 0;
+  max-width: 100%;
 }
 body.light-mode .lk-panel { border-color: rgba(0,0,0,0.07); }
 
@@ -1587,8 +1634,8 @@ body.light-mode .lk-secure-nudge {
 .lk-note-card-active { border-color: var(--blue) !important; box-shadow: 0 0 0 2px rgba(88,166,255,0.15), var(--neu-flat) !important; }
 body.light-mode .lk-note-card { border-color: rgba(0,0,0,0.07); }
 
-.lk-note-card-title { font-size: 0.88rem; font-weight: 700; margin-bottom: 5px; }
-.lk-note-card-preview { font-size: 0.78rem; color: var(--text-muted); line-height: 1.5; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.lk-note-card-title { font-size: 0.88rem; font-weight: 700; margin-bottom: 5px; word-break: break-word; overflow-wrap: anywhere; }
+.lk-note-card-preview { font-size: 0.78rem; color: var(--text-muted); line-height: 1.5; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; overflow-wrap: anywhere; }
 
 /* File vault */
 .lk-files-panel-body {
@@ -1774,32 +1821,65 @@ body.light-mode .lk-footer { border-top-color: rgba(0,0,0,0.08); }
 .lk-footer-copy { color: var(--text-muted); margin-left: auto; }
 
 @media (max-width: 760px) {
+  body.lk-locker-page {
+    height: auto;
+    min-height: 100vh;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
   .lk-workspace { 
-    grid-template-columns: 1fr; 
+    grid-template-columns: 1fr;
+    gap: 20px;
   }
   .lk-panel {
     height: auto;
-    min-height: 200px;
-    max-height: 500px;
+    min-height: 420px;
+    max-height: min(68vh, 640px);
+    overflow: hidden;
+    width: 100%;
   }
   .lk-shell { padding: 0 16px; }
-  .lk-header { padding: 0 12px; height: 52px; }
+  .lk-header { padding: 0 12px; height: 52px; min-width: 0; overflow: hidden; }
   .lk-logo { margin-right: 12px; font-size: 0.95rem; }
   .lk-nav { gap: 2px; }
   .lk-nav-item { padding: 5px 8px; font-size: 0.75rem; }
   .lk-footer { padding: 12px 16px; gap: 12px; }
   .lk-footer-copy { margin-left: 0; font-size: 0.72rem; }
   .lk-footer-nav { gap: 12px; }
+  .lk-locker-page .lk-main {
+    flex: none;
+    min-height: auto;
+    overflow: visible;
+    padding: 16px 0 28px;
+  }
+  .lk-locker-page .lk-shell {
+    flex: none;
+    min-height: auto;
+    overflow: visible;
+  }
   .lk-locker-page .lk-workspace {
-    grid-template-rows: auto auto;
+    flex: none;
+    min-height: auto;
+    grid-template-rows: none;
     gap: 20px;
-    min-height: 600px;
+  }
+  .lk-locker-page .lk-panel {
+    min-height: 420px;
+    max-height: min(68vh, 640px);
   }
   .lk-locker-page .lk-footer {
     display: none;
   }
-  .lk-locker-page .lk-main {
-    padding-bottom: 0;
+  .lk-delete-all-btn {
+    max-width: 100%;
+    flex-shrink: 1;
+  }
+  .lk-delete-all-btn span,
+  .lk-delete-all-btn {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .lk-title-row {
     flex-direction: column;
