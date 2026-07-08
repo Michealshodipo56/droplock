@@ -206,6 +206,40 @@
     return res.json();
   }
 
+  function plainTextFromHtml(html) {
+    if (!html) return '';
+    try {
+      var div = document.createElement('div');
+      div.innerHTML = html;
+      return (div.textContent || div.innerText || '').trim();
+    } catch (_) {
+      return String(html).replace(/<[^>]*>/g, ' ').trim();
+    }
+  }
+
+  function firstWordFromText(text) {
+    var match = (text || '').match(/\S+/);
+    return match ? match[0] : '';
+  }
+
+  function isDefaultNoteTitle(title) {
+    var t = (title || '').trim().toLowerCase();
+    return !t || t === 'new note' || t === 'untitled';
+  }
+
+  function displayNoteTitle(title, content) {
+    if (!isDefaultNoteTitle(title)) return (title || '').trim();
+    var word = firstWordFromText(plainTextFromHtml(content));
+    return word || 'New Note';
+  }
+
+  function resolveNoteTitle(title, content) {
+    var trimmed = (title || '').trim();
+    if (!isDefaultNoteTitle(trimmed)) return trimmed;
+    var word = firstWordFromText(plainTextFromHtml(content));
+    return word || 'New Note';
+  }
+
   window.DropLockAPI = {
     fetchWithRetry: fetchWithRetry,
     getLockerPassword: getLockerPassword,
@@ -216,6 +250,9 @@
     ensureAuthenticatedLocker: ensureAuthenticatedLocker,
     refreshLockerToken: refreshLockerToken,
     lockerFetch: lockerFetch,
-    lockerFetchJSON: lockerFetchJSON
+    lockerFetchJSON: lockerFetchJSON,
+    isDefaultNoteTitle: isDefaultNoteTitle,
+    displayNoteTitle: displayNoteTitle,
+    resolveNoteTitle: resolveNoteTitle
   };
 })();

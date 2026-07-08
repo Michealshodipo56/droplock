@@ -240,11 +240,28 @@
     let currentFontSize = 3;
     let isDirty = false;
 
+    function resolveSavedTitle(inputTitle, content) {
+      if (window.DropLockAPI?.resolveNoteTitle) {
+        return window.DropLockAPI.resolveNoteTitle(inputTitle, content);
+      }
+      const trimmed = (inputTitle || '').trim();
+      if (trimmed && trimmed.toLowerCase() !== 'new note' && trimmed.toLowerCase() !== 'untitled') return trimmed;
+      const div = document.createElement('div');
+      div.innerHTML = DOMPurify.sanitize(content || '');
+      const word = (div.textContent || '').trim().match(/\S+/)?.[0] || '';
+      return word || 'New Note';
+    }
+
+    function titleForEditor(storedTitle) {
+      if (window.DropLockAPI?.isDefaultNoteTitle?.(storedTitle)) return '';
+      return (storedTitle || '').trim();
+    }
+
     function markDirty() {
       if (!authVerified) return;
-      const title = titleInput.value.trim() || 'Untitled';
+      const title = titleInput.value.trim();
       const content = DOMPurify.sanitize(editor.innerHTML);
-      isDirty = title !== (currentNote?.title || 'Untitled').trim() ||
+      isDirty = title !== titleForEditor(currentNote?.title) ||
         content !== (currentNote?.content || '');
     }
 
@@ -253,9 +270,9 @@
     }
 
     function hasUnsavedChanges() {
-      const title = titleInput.value.trim() || 'Untitled';
+      const title = titleInput.value.trim();
       const content = DOMPurify.sanitize(editor.innerHTML);
-      return title !== (currentNote?.title || 'Untitled').trim() ||
+      return title !== titleForEditor(currentNote?.title) ||
         content !== (currentNote?.content || '');
     }
 
@@ -489,7 +506,7 @@
           return;
         }
         currentNote = { id: note.id, title: note.title || '', content: note.content || '' };
-        titleInput.value = currentNote.title;
+        titleInput.value = titleForEditor(currentNote.title);
         editor.innerHTML = DOMPurify.sanitize(currentNote.content);
         updateLockerCache(currentNote, undefined);
       } catch (err) {
@@ -498,7 +515,7 @@
         const cn = cached?.notes?.find(n => n.id === noteId);
         if (cn) {
           currentNote = { id: cn.id, title: cn.title || '', content: cn.content || '' };
-          titleInput.value = currentNote.title;
+          titleInput.value = titleForEditor(currentNote.title);
           editor.innerHTML = DOMPurify.sanitize(currentNote.content);
           console.warn('Using cached note — server unavailable', err);
           return;
@@ -544,8 +561,8 @@
 
     async function saveNote() {
       if (!currentNote || isSaving) return;
-      const title   = titleInput.value.trim() || 'Untitled';
       const content = DOMPurify.sanitize(editor.innerHTML);
+      const title   = resolveSavedTitle(titleInput.value, content);
       currentNote.title   = title;
       currentNote.content = content;
 
@@ -601,7 +618,9 @@
     // ── Delete ───────────────────────────────────────────
     if (deleteBtn) {
       deleteBtn.addEventListener('click', async () => {
-        const label = (currentNote?.title || 'this note').trim();
+        const label = window.DropLockAPI?.displayNoteTitle
+          ? window.DropLockAPI.displayNoteTitle(currentNote?.title, currentNote?.content)
+          : (currentNote?.title || 'this note').trim();
         if (!confirm(`Delete "${label}"? This cannot be undone.`)) return;
 
         deleteBtn.disabled = true;

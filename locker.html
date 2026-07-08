@@ -388,6 +388,17 @@
       return `note.html?name=${encodeURIComponent(lockerName)}&noteId=${encodeURIComponent(nId)}`;
     }
 
+    function displayNoteTitle(title, content) {
+      if (window.DropLockAPI?.displayNoteTitle) {
+        return window.DropLockAPI.displayNoteTitle(title, content);
+      }
+      const t = (title || '').trim();
+      if (t && t.toLowerCase() !== 'new note' && t.toLowerCase() !== 'untitled') return t;
+      const text = notePreview(content);
+      const word = text.match(/\S+/)?.[0] || '';
+      return word || 'New Note';
+    }
+
     function renderNoteCards() {
       if (!notesList) return;
       notesList.innerHTML = '';
@@ -401,7 +412,7 @@
         card.dataset.id = note.id;
         const preview = notePreview(note.content);
         card.innerHTML = `
-          <div class="lk-note-card-title">${escapeHtml(note.title || 'untitled')}</div>
+          <div class="lk-note-card-title">${escapeHtml(displayNoteTitle(note.title, note.content))}</div>
           ${preview ? `<div class="lk-note-card-preview">${escapeHtml(preview)}</div>` : ''}
         `;
         card.style.cursor = 'pointer';
@@ -416,7 +427,7 @@
         addNoteBtn.textContent = '…';
 
         const newId = generateId();
-        const newNote = { id: newId, title: 'New Note', content: '' };
+        const newNote = { id: newId, title: '', content: '' };
         notes.push(newNote);
         activeNoteId = newId;
         saveCache();
@@ -630,7 +641,7 @@
       const localOnlyNotes = notes.filter(n => !serverIds.has(n.id) && !hiddenIds.has(n.id));
       notes = [...serverNotes, ...localOnlyNotes];
 
-      if (!notes.length) notes = [{ id: generateId(), title: 'New Note', content: '' }];
+      if (!notes.length) notes = [{ id: generateId(), title: '', content: '' }];
       if (!activeNoteId || !notes.some(n => n.id === activeNoteId)) activeNoteId = notes[0].id;
 
       const rawServerFiles = filesResp.files || [];
