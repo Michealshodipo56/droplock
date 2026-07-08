@@ -2,6 +2,9 @@
 
 **DropLock** is a privacy-first web application for secure note storage and file transfer. Users create password-protected lockers on demand—no accounts, no email sign-up, and no persistent identity tied to their activity.
 
+
+![Preview Image](droplock/og-image.png)
+
 This repository contains the **DropLock frontend**: a static HTML, CSS, and JavaScript client that powers the public web experience.
 
 **Live site:** [https://droplock.vercel.app](https://droplock.vercel.app)
