@@ -114,9 +114,12 @@
           </div>
 
           <div class="note-pg-dropzone" id="note-pg-dropzone">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M12 12v9"/><path d="m8 16 4-4 4 4"/></svg>
-            <p class="note-pg-dropzone-title">Drag &amp; drop files here</p>
-            <p class="note-pg-dropzone-sub">or click to browse</p>
+            <div class="note-pg-dropzone-default">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M12 12v9"/><path d="m8 16 4-4 4 4"/></svg>
+              <p class="note-pg-dropzone-title">Drag &amp; drop files here</p>
+              <p class="note-pg-dropzone-sub">or click to browse</p>
+            </div>
+            <p class="note-pg-dropzone-status" id="note-pg-dropzone-status" hidden>Uploading…</p>
           </div>
 
           <div class="note-pg-file-list" id="note-pg-file-list"></div>
@@ -396,13 +399,21 @@
             </button>
           </div>
         `;
-        row.querySelector('.dl-btn').addEventListener('click', () => downloadFile(file));
+        row.querySelector('.dl-btn').addEventListener('click', (e) => downloadFile(file, e.currentTarget));
         row.querySelector('.del-btn').addEventListener('click', () => deleteNoteFile(file));
         fileListEl.appendChild(row);
       });
     }
 
-    async function downloadFile(file) {
+    async function downloadFile(file, btn) {
+      if (btn?.disabled) return;
+      const prevTitle = btn?.title || 'Download';
+      if (btn) {
+        btn.disabled = true;
+        btn.classList.add('is-busy');
+        btn.setAttribute('aria-busy', 'true');
+        btn.title = 'Downloading…';
+      }
       try {
         const res = await lockerFetch('/api/locker/files/download', {
           method: 'POST',
@@ -416,7 +427,16 @@
         a.href = url; a.download = file.name || 'download';
         document.body.appendChild(a); a.click(); a.remove();
         URL.revokeObjectURL(url);
-      } catch (err) { alert('Download failed: ' + err.message); }
+      } catch (err) {
+        alert('Download failed: ' + err.message);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.classList.remove('is-busy');
+          btn.removeAttribute('aria-busy');
+          btn.title = prevTitle;
+        }
+      }
     }
 
     async function deleteNoteFile(file) {
@@ -442,51 +462,116 @@
     const fileInput = document.createElement('input');
     fileInput.type = 'file'; fileInput.multiple = true; fileInput.style.display = 'none';
     document.body.appendChild(fileInput);
+    const dropzoneStatus = document.getElementById('note-pg-dropzone-status');
+    const dropzoneDefault = dropzone?.querySelector('.note-pg-dropzone-default');
+
+    function dragHasFiles(e) {
+      return Array.from(e.dataTransfer?.types || []).includes('Files');
+    }
+
+    function setDropzoneUploading(active, text) {
+      if (!dropzone) return;
+      dropzone.classList.toggle('note-pg-dropzone-uploading', active);
+      if (dropzoneDefault) dropzoneDefault.hidden = active;
+      if (dropzoneStatus) {
+        dropzoneStatus.hidden = !active;
+        if (active && text) dropzoneStatus.textContent = text;
+      }
+    }
 
     async function uploadFiles(fileArr) {
-      if (!fileArr.length) return;
+      if (!fileArr.length || !dropzone) return;
+      setDropzoneUploading(true, 'Uploading 0%…');
+
       const form = new FormData();
       form.append('name', lockerName);
       form.append('noteId', noteId);
       fileArr.forEach(f => form.append('files', f));
 
-      const origInner = dropzone.innerHTML;
-      dropzone.innerHTML = `<p class="note-pg-dropzone-title" id="upload-txt">Uploading 0%…</p>`;
-      const txtEl = document.getElementById('upload-txt');
-
-      await new Promise((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open('POST', apiUrl('/api/locker/files/upload'), true);
-        if (lockerToken) xhr.setRequestHeader('X-Locker-Token', lockerToken);
-        xhr.upload.onprogress = e => {
-          if (e.lengthComputable && txtEl) {
-            txtEl.textContent = `Uploading ${Math.round(e.loaded / e.total * 100)}%…`;
-          }
-        };
-        xhr.onload = () => {
-          if (xhr.status < 300) {
-            resolve();
-          } else {
-            reject(new Error(`Server error ${xhr.status}: ${xhr.responseText || 'Upload failed'}`));
-          }
-        };
-        xhr.onerror = () => reject(new Error('Network error'));
-        xhr.send(form);
-      }).then(async () => {
+      try {
+        await new Promise((resolve, reject) => {
+          const xhr = new XMLHttpRequest();
+          xhr.open('POST', apiUrl('/api/locker/files/upload'), true);
+          if (lockerToken) xhr.setRequestHeader('X-Locker-Token', lockerToken);
+          xhr.upload.onprogress = e => {
+            if (e.lengthComputable && dropzoneStatus) {
+              dropzoneStatus.textContent = `Uploading ${Math.round(e.loaded / e.total * 100)}%…`;
+            }
+          };
+          xhr.onload = () => {
+            if (xhr.status < 300) resolve();
+            else reject(new Error(`Server error ${xhr.status}: ${xhr.responseText || 'Upload failed'}`));
+          };
+          xhr.onerror = () => reject(new Error('Network error'));
+          xhr.send(form);
+        });
         await fetchNoteFiles();
-      }).catch(err => { alert('Upload failed: ' + err.message); });
+      } catch (err) {
+        alert('Upload failed: ' + err.message);
+      } finally {
+        setDropzoneUploading(false);
+      }
+    }
 
-      dropzone.innerHTML = origInner;
-      bindDropzone();
+    function handleFileDrop(e) {
+      if (!dragHasFiles(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const files = Array.from(e.dataTransfer?.files || []);
+      if (files.length) uploadFiles(files);
+    }
+
+    function bindFileDropTarget(el, hoverClass) {
+      if (!el || el.dataset.fileDropBound === '1') return;
+      el.dataset.fileDropBound = '1';
+
+      el.addEventListener('dragenter', (e) => {
+        if (!dragHasFiles(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (hoverClass) el.classList.add(hoverClass);
+      });
+      el.addEventListener('dragover', (e) => {
+        if (!dragHasFiles(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = 'copy';
+        if (hoverClass) el.classList.add(hoverClass);
+      });
+      el.addEventListener('dragleave', (e) => {
+        if (!dragHasFiles(e)) return;
+        if (hoverClass && !el.contains(e.relatedTarget)) el.classList.remove(hoverClass);
+      });
+      el.addEventListener('drop', (e) => {
+        if (hoverClass) el.classList.remove(hoverClass);
+        handleFileDrop(e);
+      });
     }
 
     function bindDropzone() {
-      if (!dropzone) return;
+      if (!dropzone || dropzone.dataset.bound === '1') return;
+      dropzone.dataset.bound = '1';
       dropzone.addEventListener('click', () => fileInput.click());
-      ['dragenter','dragover'].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.add('note-pg-dropzone-hover'); }));
-      ['dragleave','drop'].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.remove('note-pg-dropzone-hover'); }));
-      dropzone.addEventListener('drop', e => uploadFiles(Array.from(e.dataTransfer?.files || [])));
+      bindFileDropTarget(dropzone, 'note-pg-dropzone-hover');
+      bindFileDropTarget(document.querySelector('.note-pg-file-panel'));
     }
+
+    function bindEditorFileDrop() {
+      if (!editor || editor.dataset.fileDropBound === '1') return;
+      bindFileDropTarget(editor, 'note-pg-editor-dragover');
+    }
+
+    // Prevent the browser from opening dropped files anywhere on the note page.
+    window.addEventListener('dragover', (e) => {
+      if (dragHasFiles(e)) e.preventDefault();
+    });
+    window.addEventListener('drop', (e) => {
+      if (!dragHasFiles(e)) return;
+      // Only handle drops that land outside our explicit targets.
+      if (e.target.closest('#note-pg-dropzone, #note-pg-editor, .note-pg-file-panel')) return;
+      e.preventDefault();
+    });
+
     fileInput.addEventListener('change', e => {
       const files = Array.from(e.target.files || []); fileInput.value = '';
       if (files.length) uploadFiles(files);
@@ -731,6 +816,7 @@
 
     // ── Boot ─────────────────────────────────────────────
     bindDropzone();
+    bindEditorFileDrop();
     bindUnsavedGuards();
 
     const authed = await requireNoteAuth();
