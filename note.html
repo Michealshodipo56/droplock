@@ -67,6 +67,9 @@
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
           Back to Vault
         </a>
+        <button class="note-pg-new-btn" id="note-pg-new-btn" title="New note">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
         <span class="note-pg-vault-label" id="note-pg-vault-label">VAULT</span>
         <button class="note-pg-reload-btn" id="note-pg-reload-btn">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8m0-5v5h-5"/></svg>
@@ -154,8 +157,13 @@
     const saveBtn     = document.getElementById('note-pg-save-btn');
     const deleteBtn   = document.getElementById('note-pg-delete-btn');
     const reloadBtn   = document.getElementById('note-pg-reload-btn');
+    const newNoteBtn  = document.getElementById('note-pg-new-btn');
     const dropzone    = document.getElementById('note-pg-dropzone');
     const fileListEl  = document.getElementById('note-pg-file-list');
+
+    function generateId() {
+      return window.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2,10)}`;
+    }
 
     // Settings
     const settingsBtn      = document.getElementById('lk-settings-btn');
@@ -502,6 +510,28 @@
         const note = allNotes.find(n => n.id === noteId);
 
         if (!note) {
+          // The note might only exist locally (e.g. the placeholder default note
+          // created when a brand-new locker is opened, or a note created while
+          // offline) and hasn't been persisted to the server yet. Fall back to
+          // the cache instead of bouncing the user back to the locker.
+          const cached = loadLockerCache();
+          const cachedNote = cached?.notes?.find(n => n.id === noteId);
+          if (cachedNote) {
+            currentNote = { id: cachedNote.id, title: cachedNote.title || '', content: cachedNote.content || '' };
+            titleInput.value = titleForEditor(currentNote.title);
+            editor.innerHTML = DOMPurify.sanitize(currentNote.content);
+            updateLockerCache(currentNote, undefined);
+            // Persist it now so it actually exists on the server going forward.
+            try {
+              const password = window.DropLockAPI?.getLockerPassword(lockerName) || '';
+              await lockerFetchJSON('/api/locker/notes', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: lockerName, noteId, title: currentNote.title, content: currentNote.content, password }),
+              });
+            } catch (_) { /* will retry on next save */ }
+            return;
+          }
           window.location.href = `locker.html?name=${encodeURIComponent(lockerName)}`;
           return;
         }
@@ -583,6 +613,9 @@
         });
         currentNote.title = title;
         currentNote.content = content;
+        // Keep the title field in sync with the resolved/auto-derived title so
+        // the unsaved-changes check doesn't false-positive right after saving.
+        titleInput.value = titleForEditor(title);
         updateSavedSnapshot();
         if (saveBtn) saveBtn.textContent = 'Saved';
         setTimeout(() => {
@@ -659,6 +692,41 @@
     // ── Reload ───────────────────────────────────────────
     if (reloadBtn) {
       reloadBtn.addEventListener('click', () => window.location.reload());
+    }
+
+    // ── New note ─────────────────────────────────────────
+    if (newNoteBtn) {
+      newNoteBtn.addEventListener('click', async () => {
+        if (newNoteBtn.disabled) return;
+        newNoteBtn.disabled = true;
+        const origHtml = newNoteBtn.innerHTML;
+        newNoteBtn.textContent = '…';
+
+        const newId = generateId();
+        try {
+          const cached = loadLockerCache() || { notes: [], files: [], deletedFileIds: [], deletedNoteIds: [] };
+          cached.notes = (cached.notes || []).filter(n => n.id !== newId);
+          cached.notes.push({ id: newId, title: '', content: '' });
+          cached.deletedNoteIds = (cached.deletedNoteIds || []).filter(id => id !== newId);
+          cached.activeNoteId = newId;
+          cached.updatedAt = Date.now();
+          localStorage.setItem(CACHE_KEY, JSON.stringify(cached));
+        } catch (_) {}
+
+        try {
+          const password = window.DropLockAPI?.getLockerPassword(lockerName) || '';
+          await lockerFetchJSON('/api/locker/notes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: lockerName, noteId: newId, title: 'New Note', content: '', password }),
+          });
+        } catch (_) {
+          // Server unreachable — the new note page will load it from cache.
+        }
+
+        window.location.href = `note.html?name=${encodeURIComponent(lockerName)}&noteId=${encodeURIComponent(newId)}`;
+        newNoteBtn.innerHTML = origHtml;
+      });
     }
 
     // ── Boot ─────────────────────────────────────────────
