@@ -2,6 +2,7 @@
   'use strict';
 
   var PRODUCTION_API = 'https://droplock-backend-vesm.onrender.com';
+  var FALLBACK_API = 'https://droplock-backend-26ez.onrender.com';
   var LOCAL_API = 'http://localhost:8080';
 
   function isLocalBackendServer() {
@@ -17,6 +18,10 @@
       if (fromQuery === 'local') {
         try { localStorage.setItem('droplock.apiBaseUrl', LOCAL_API); } catch (_) {}
         return LOCAL_API;
+      }
+      if (fromQuery === 'fallback') {
+        try { localStorage.setItem('droplock.apiBaseUrl', FALLBACK_API); } catch (_) {}
+        return FALLBACK_API;
       }
       if (fromQuery) {
         try { localStorage.setItem('droplock.apiBaseUrl', fromQuery); } catch (_) {}
@@ -43,11 +48,17 @@
       return window.location.origin;
     }
 
+    try {
+      var savedActive = (sessionStorage.getItem('droplock.activeApi') || '').trim();
+      if (savedActive) return savedActive;
+    } catch (_) {}
+
     return PRODUCTION_API;
   }
 
   var override = readOverride();
   window.__DROPLOCK_API_BASE_URL = override || resolveDefaultApi();
+  window.__DROPLOCK_FALLBACK_API_BASE_URL = FALLBACK_API;
 
   function sleep(ms) {
     return new Promise(function (resolve) { setTimeout(resolve, ms); });
@@ -57,6 +68,33 @@
     return status === 502 || status === 503 || status === 504 || status === 429;
   }
 
+  function getAlternativeUrl(url) {
+    if (!url || typeof url !== 'string') return '';
+    var currentBase = window.__DROPLOCK_API_BASE_URL || PRODUCTION_API;
+
+    if (url.indexOf(PRODUCTION_API) === 0) {
+      return url.replace(PRODUCTION_API, FALLBACK_API);
+    }
+    if (url.indexOf(FALLBACK_API) === 0) {
+      return url.replace(FALLBACK_API, PRODUCTION_API);
+    }
+    if (currentBase && url.indexOf(currentBase) === 0) {
+      var altBase = (currentBase === PRODUCTION_API) ? FALLBACK_API : PRODUCTION_API;
+      return url.replace(currentBase, altBase);
+    }
+    return '';
+  }
+
+  function switchActiveApi(urlWithAltBase) {
+    if (urlWithAltBase.indexOf(FALLBACK_API) === 0) {
+      window.__DROPLOCK_API_BASE_URL = FALLBACK_API;
+      try { sessionStorage.setItem('droplock.activeApi', FALLBACK_API); } catch (_) {}
+    } else if (urlWithAltBase.indexOf(PRODUCTION_API) === 0) {
+      window.__DROPLOCK_API_BASE_URL = PRODUCTION_API;
+      try { sessionStorage.setItem('droplock.activeApi', PRODUCTION_API); } catch (_) {}
+    }
+  }
+
   async function fetchWithRetry(url, options, retries) {
     var maxRetries = typeof retries === 'number' ? retries : 2;
     var lastError;
@@ -64,13 +102,35 @@
     for (var attempt = 0; attempt <= maxRetries; attempt++) {
       try {
         var res = await fetch(url, options);
-        if (isRetryableStatus(res.status) && attempt < maxRetries) {
-          await sleep(1200 * (attempt + 1));
-          continue;
+        if (isRetryableStatus(res.status)) {
+          var altUrl = getAlternativeUrl(url);
+          if (altUrl && altUrl !== url) {
+            try {
+              var altRes = await fetch(altUrl, options);
+              if (altRes.ok || !isRetryableStatus(altRes.status)) {
+                switchActiveApi(altUrl);
+                return altRes;
+              }
+            } catch (_) {}
+          }
+          if (attempt < maxRetries) {
+            await sleep(1200 * (attempt + 1));
+            continue;
+          }
         }
         return res;
       } catch (err) {
         lastError = err;
+        var altUrl = getAlternativeUrl(url);
+        if (altUrl && altUrl !== url) {
+          try {
+            var altRes = await fetch(altUrl, options);
+            if (altRes.ok || !isRetryableStatus(altRes.status)) {
+              switchActiveApi(altUrl);
+              return altRes;
+            }
+          } catch (_) {}
+        }
         if (attempt < maxRetries) {
           await sleep(1200 * (attempt + 1));
           continue;
@@ -241,6 +301,9 @@
   }
 
   window.DropLockAPI = {
+    PRODUCTION_API: PRODUCTION_API,
+    FALLBACK_API: FALLBACK_API,
+    LOCAL_API: LOCAL_API,
     fetchWithRetry: fetchWithRetry,
     getLockerPassword: getLockerPassword,
     getLockerToken: getLockerToken,
