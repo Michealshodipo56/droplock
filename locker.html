@@ -475,32 +475,72 @@
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
             </button>
           </div>
+          <div class="lk-file-progress" hidden>
+            <div class="lk-file-progress-track"><div class="lk-file-progress-bar"></div></div>
+            <span class="lk-file-progress-text"></span>
+          </div>
         `;
-        row.querySelector('.lk-file-dl').addEventListener('click', () => downloadFile(file));
+        row.querySelector('.lk-file-dl').addEventListener('click', (e) => downloadFile(file, e.currentTarget, row));
         row.querySelector('.lk-file-del').addEventListener('click', () => deleteFile(file));
         fileList.appendChild(row);
       });
     }
 
-    async function downloadFile(file) {
+    function setLockerFileProgress(row, visible, label, pct) {
+      if (!row) return;
+      const wrap = row.querySelector('.lk-file-progress');
+      const text = row.querySelector('.lk-file-progress-text');
+      const bar = row.querySelector('.lk-file-progress-bar');
+      if (wrap) wrap.hidden = !visible;
+      if (text) text.textContent = label || '';
+      if (bar) bar.style.width = Math.max(0, Math.min(100, pct || 0)) + '%';
+    }
+
+    async function downloadFile(file, btn, row) {
+      if (btn?.disabled) return;
+      if (btn) {
+        btn.disabled = true;
+        btn.classList.add('is-busy');
+      }
+      setLockerFileProgress(row, true, 'Preparing download…', 8);
       try {
         const res = await fetchLocker('/api/locker/files/download', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name: lockerName, fileId: file.id }),
         });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = file.name || 'download';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
+        const save = window.DropLockAPI?.saveResponseAsDownload;
+        if (save) {
+          await save(res, file.name || 'download', (received, total, label) => {
+            const pct = total ? Math.min(95, Math.round(received / total * 100)) : 35;
+            setLockerFileProgress(row, true, label, pct);
+          });
+        } else {
+          if (!res.ok) throw new Error('Download failed');
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = file.name || 'download';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+        }
+        setLockerFileProgress(row, true, 'Download started', 100);
+        setTimeout(() => setLockerFileProgress(row, false), 1600);
       } catch (err) {
-        alert('Download failed: ' + err.message);
+        const msg = window.DropLockAPI?.describeError
+          ? window.DropLockAPI.describeError(err, 'Download failed. Please try again.')
+          : (err.message || 'Download failed');
+        setLockerFileProgress(row, true, msg, 0);
+        if (window.DropLockAPI?.showToast) window.DropLockAPI.showToast(msg, 'error');
+        else alert(msg);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.classList.remove('is-busy');
+        }
       }
     }
 
@@ -598,7 +638,13 @@
         xhr.send(form);
       }).then(async () => {
         try { await loadData(); } catch (_) { /* cache will refresh on next sync */ }
-      }).catch(err => { alert('Upload failed: ' + err.message); });
+      }).catch(err => {
+        const msg = window.DropLockAPI?.describeError
+          ? window.DropLockAPI.describeError(err, 'Upload failed. Please try again.')
+          : ('Upload failed: ' + err.message);
+        if (window.DropLockAPI?.showToast) window.DropLockAPI.showToast(msg, 'error');
+        else alert(msg);
+      });
 
       dropzone.innerHTML = origInner;
       bindDropzone();
@@ -863,7 +909,7 @@
     setSyncLabel('Verifying access…');
 
     function denyLockerAccess() {
-      const returnPath = window.location.pathname.split('/').pop() + window.location.search;
+      const returnPath = `locker.html?name=${encodeURIComponent(lockerName)}`;
       if (window.DropLockAPI?.redirectToLockerAuth) {
         window.DropLockAPI.redirectToLockerAuth(lockerName, returnPath);
       } else {
@@ -873,7 +919,7 @@
 
     (async function boot() {
       const auth = window.DropLockAPI?.ensureAuthenticatedLocker
-        ? await window.DropLockAPI.ensureAuthenticatedLocker(lockerName)
+        ? await window.DropLockAPI.ensureAuthenticatedLocker(lockerName, { allowPasswordRefresh: false })
         : { ok: false };
 
       if (!auth.ok) {
@@ -894,7 +940,11 @@
         if (hasCached) {
           setSyncLabel('Offline · showing cached');
         } else {
-          alert('Unable to load locker data.');
+          const msg = window.DropLockAPI?.describeError
+            ? window.DropLockAPI.describeError(err, 'Unable to load locker data. Unlock the locker and try again.')
+            : 'Unable to load locker data.';
+          if (window.DropLockAPI?.showToast) window.DropLockAPI.showToast(msg, 'error');
+          else alert(msg);
           setSyncLabel('Load failed');
         }
       }

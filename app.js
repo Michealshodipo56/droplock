@@ -251,7 +251,7 @@ function initRecoveryModal() {
       const err = document.getElementById('recovery-step1-error');
       const name = (nameInput ? nameInput.value : '').trim();
       if (!name) {
-        err.innerText = 'ERROR: LOCKER_NAME_REQUIRED';
+        err.innerText = 'Enter a locker name to continue.';
         return;
       }
       err.innerText = '';
@@ -261,7 +261,7 @@ function initRecoveryModal() {
         const res = await postJSON('/api/locker/check', { name });
         const body = await res.json();
         if (!body.exists) {
-          err.innerText = 'ERROR: LOCKER_NOT_FOUND';
+          err.innerText = 'No locker found with that name.';
           next1.disabled = false;
           next1.innerText = 'NEXT';
           return;
@@ -275,7 +275,7 @@ function initRecoveryModal() {
           if (emailInput) emailInput.focus();
         }, 100);
       } catch (e) {
-        err.innerText = 'ERROR: NETWORK_ERROR';
+        err.innerText = friendlyError(e, 'Could not reach the server. Check your connection and try again.');
         next1.disabled = false;
         next1.innerText = 'NEXT';
       }
@@ -294,7 +294,7 @@ function initRecoveryModal() {
       const err = document.getElementById('recovery-step2-error');
       const email = (emailInput ? emailInput.value : '').trim();
       if (!email) {
-        err.innerText = 'ERROR: EMAIL_REQUIRED';
+        err.innerText = 'Enter the recovery email for this locker.';
         return;
       }
       err.innerText = '';
@@ -309,11 +309,11 @@ function initRecoveryModal() {
         if (!res.ok) {
           const txt = await res.text().catch(() => '');
           if (res.status === 401) {
-            err.innerText = 'ERROR: EMAIL_DOES_NOT_MATCH';
+            err.innerText = 'That email does not match this locker.';
           } else if (res.status === 404) {
-            err.innerText = 'ERROR: LOCKER_NOT_FOUND';
+            err.innerText = 'No locker found with that name.';
           } else {
-            err.innerText = `ERROR: ${txt || 'SEND_FAILED'}`;
+            err.innerText = txt || 'Could not send the recovery code. Please try again.';
           }
           next2.disabled = false;
           next2.innerText = 'SEND CODE';
@@ -327,7 +327,7 @@ function initRecoveryModal() {
           if (firstDigit) firstDigit.focus();
         }, 100);
       } catch (e) {
-        err.innerText = 'ERROR: NETWORK_ERROR';
+        err.innerText = friendlyError(e, 'Could not reach the server. Check your connection and try again.');
         next2.disabled = false;
         next2.innerText = 'SEND CODE';
       }
@@ -373,7 +373,7 @@ function initRecoveryModal() {
       let code = '';
       codeDigits.forEach(d => { code += d.value; });
       if (code.length !== 6) {
-        err.innerText = 'ERROR: ENTER_ALL_6_DIGITS';
+        err.innerText = 'Enter all 6 digits of the recovery code.';
         return;
       }
       err.innerText = '';
@@ -386,7 +386,7 @@ function initRecoveryModal() {
           body: JSON.stringify({ name: recoveryLockerName, code })
         });
         if (!res.ok) {
-          err.innerText = 'ERROR: INVALID_OR_EXPIRED_CODE';
+          err.innerText = 'That code is invalid or has expired. Request a new one.';
           next3.disabled = false;
           next3.innerText = 'VERIFY CODE';
           return;
@@ -401,7 +401,7 @@ function initRecoveryModal() {
           if (newPwInput) newPwInput.focus();
         }, 100);
       } catch (e) {
-        err.innerText = 'ERROR: NETWORK_ERROR';
+        err.innerText = friendlyError(e, 'Could not reach the server. Check your connection and try again.');
         next3.disabled = false;
         next3.innerText = 'VERIFY CODE';
       }
@@ -418,15 +418,15 @@ function initRecoveryModal() {
       const newPw = (newPwInput ? newPwInput.value : '').trim();
       const confirmPw = (confirmPwInput ? confirmPwInput.value : '').trim();
       if (!newPw || !confirmPw) {
-        err.innerText = 'ERROR: ALL_FIELDS_REQUIRED';
+        err.innerText = 'Fill in both password fields.';
         return;
       }
       if (newPw !== confirmPw) {
-        err.innerText = 'ERROR: PASSWORDS_DO_NOT_MATCH';
+        err.innerText = 'Passwords do not match.';
         return;
       }
       if (newPw.length < 4) {
-        err.innerText = 'ERROR: PASSWORD_MIN_4_CHARACTERS';
+        err.innerText = 'Password must be at least 4 characters.';
         return;
       }
       err.innerText = '';
@@ -440,7 +440,7 @@ function initRecoveryModal() {
         });
         if (!res.ok) {
           const txt = await res.text().catch(() => '');
-          err.innerText = `ERROR: ${txt || 'RESET_FAILED'}`;
+          err.innerText = txt || 'Could not reset the password. Please try again.';
           next4.disabled = false;
           next4.innerText = 'RESET PASSWORD';
           return;
@@ -449,7 +449,7 @@ function initRecoveryModal() {
         next4.innerText = 'RESET PASSWORD';
         showStep(5);
       } catch (e) {
-        err.innerText = 'ERROR: NETWORK_ERROR';
+        err.innerText = friendlyError(e, 'Could not reach the server. Check your connection and try again.');
         next4.disabled = false;
         next4.innerText = 'RESET PASSWORD';
       }
@@ -575,7 +575,7 @@ initRecoveryModal();
   submitAccessBtn.addEventListener('click', async () => {
     const password = accessPasswordInput.value.trim();
     if (!password) {
-      showError('ERROR: PASSWORD_REQUIRED');
+      showError('Enter a password to continue.');
       return;
     }
 
@@ -616,12 +616,12 @@ initRecoveryModal();
               }
               return;
             } else {
-              showError('ERROR: TOO_MANY_ATTEMPTS. USE RECOVER ACCOUNT OPTION.');
+              showError('Too many failed attempts. Use Recover Account to reset access.');
             }
           } else if (res.status >= 500) {
             showError('Server is waking up. Please wait a moment and try again.');
           } else {
-            showError('ERROR: INVALID_PASSWORD');
+            showError('Wrong password. Please try again.');
           }
           submitAccessBtn.disabled = false;
           submitAccessBtn.innerText = 'UNLOCK';
@@ -640,7 +640,7 @@ initRecoveryModal();
           } else if (res.status >= 500) {
             showError('Server is waking up. Please wait a moment and try again.');
           } else {
-            showError('ERROR: CREATION_FAILED');
+            showError('Could not create this locker. Please try again.');
           }
           submitAccessBtn.disabled = false;
           submitAccessBtn.innerText = 'CREATE';
@@ -674,7 +674,7 @@ initRecoveryModal();
         window.location.href = returnPath || `locker.html?name=${encodeURIComponent(pendingLockerName)}`;
       }, 200);
     } catch (err) {
-      showError('Could not reach the server. Check your connection and try again.');
+      showError(friendlyError(err, 'Could not reach the server. Check your connection and try again.'));
       submitAccessBtn.disabled = false;
       submitAccessBtn.innerText = pendingLockerExists ? 'UNLOCK' : 'CREATE LOCKER';
     }
@@ -883,7 +883,21 @@ function getOrCreateSessionId() {
 }
 
 function apiUrl(path) {
-  return `${API_BASE_URL}${path}`;
+  const base = window.DropLockAPI?.currentApiBase?.() || window.__DROPLOCK_API_BASE_URL || API_BASE_URL;
+  return `${base}${path}`;
+}
+
+function friendlyError(err, fallback) {
+  if (window.DropLockAPI?.describeError) {
+    return window.DropLockAPI.describeError(err, fallback);
+  }
+  return (err && err.message) || fallback || 'Something went wrong. Please try again.';
+}
+
+function notifyError(err, fallback) {
+  const msg = friendlyError(err, fallback);
+  if (window.DropLockAPI?.showToast) window.DropLockAPI.showToast(msg, 'error');
+  return msg;
 }
 
 async function postJSON(path, payload, options = {}) {
@@ -895,7 +909,13 @@ async function postJSON(path, payload, options = {}) {
     keepalive: Boolean(options.keepalive)
   });
   if (!res.ok) {
-    const err = new Error(`Request failed: ${res.status}`);
+    let detail = '';
+    try {
+      if (window.DropLockAPI?.messageFromResponse) {
+        detail = await window.DropLockAPI.messageFromResponse(res);
+      }
+    } catch (_) {}
+    const err = new Error(detail || `Request failed: ${res.status}`);
     err.status = res.status;
     throw err;
   }
@@ -1207,26 +1227,16 @@ function startPresenceLoop() {
   if (presenceHeartbeatTimer) {
     clearInterval(presenceHeartbeatTimer);
   }
-  presenceHeartbeatTimer = setInterval(heartbeatPresence, 15000);
+  presenceHeartbeatTimer = setInterval(heartbeatPresence, 8000);
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
-      heartbeatPresence();
+      registerPresence();
     }
   });
 
-  window.addEventListener('beforeunload', () => {
-    const payload = JSON.stringify({ sessionId: mySessionId });
-    if (navigator.sendBeacon) {
-      navigator.sendBeacon(apiUrl('/api/presence/offline'), new Blob([payload], { type: 'application/json' }));
-      return;
-    }
-    fetch(apiUrl('/api/presence/offline'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: payload,
-      keepalive: true
-    }).catch(() => {});
+  window.addEventListener('droplock:api-switched', () => {
+    registerPresence();
   });
 }
 
@@ -1675,22 +1685,28 @@ function renderEncryptedIncomingList(code, files) {
       btn.innerHTML = '<div class="ct-spinner" style="width:13px;height:13px;margin:0;"></div> Downloading…';
 
       try {
-        const res = await fetch(dlUrl);
-        if (!res.ok) throw new Error(`Server error ${res.status}`);
-        const blob = await res.blob();
-        const blobUrl = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = blobUrl;
-        a.download = fileName;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+        const res = await (window.DropLockAPI?.fetchWithRetry || fetch)(dlUrl);
+        if (window.DropLockAPI?.saveResponseAsDownload) {
+          await window.DropLockAPI.saveResponseAsDownload(res, fileName, (_r, _t, label) => {
+            btn.innerHTML = `<div class="ct-spinner" style="width:13px;height:13px;margin:0;"></div> ${label}`;
+          });
+        } else {
+          if (!res.ok) throw new Error(`Server error ${res.status}`);
+          const blob = await res.blob();
+          const blobUrl = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = blobUrl;
+          a.download = fileName;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+        }
         btn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> Downloaded';
         btn.style.color = 'var(--teal)';
         btn.style.borderColor = 'var(--teal)';
       } catch (err) {
-        alert('Download failed: ' + err.message + '\n\nThe server may be waking up — please try again.');
+        notifyError(err, 'Download failed. The server may be unavailable — please try again.');
         btn.disabled = false;
         btn.innerHTML = origHTML;
       }
@@ -2142,17 +2158,19 @@ function resetRadarSearch() {
 }
 
 async function getDiscoverablePeers() {
-  const res = await fetch(apiUrl(`/api/devices/online?excludeSessionId=${encodeURIComponent(mySessionId)}`));
+  const fetchFn = window.DropLockAPI?.fetchWithRetry || fetch;
+  const res = await fetchFn(apiUrl(`/api/devices/online?excludeSessionId=${encodeURIComponent(mySessionId)}`));
   if (!res.ok) {
-    throw new Error(`scan failed (${res.status})`);
+    const err = new Error(`scan failed (${res.status})`);
+    err.status = res.status;
+    throw err;
   }
   const body = await res.json();
   const devices = Array.isArray(body.devices) ? body.devices : [];
   return devices.map(device => ({
     sessionId: device.sessionId,
     deviceName: device.deviceName,
-    // Distribute among better rings (avoiding the innermost one)
-    ring: Math.floor(Math.random() * 4) + 1 
+    ring: Math.floor(Math.random() * 4) + 1
   }));
 }
 
@@ -2174,9 +2192,10 @@ async function startScan() {
 
   scanActive = true;
   if (scanOverlay) scanOverlay.classList.add('active');
-  setScanStatus('SCANNING_FOR_ONLINE_DEVICES...');
+  setScanStatus('Looking for online devices…');
   resetRadarSearch();
   await registerPresence();
+  await new Promise((resolve) => setTimeout(resolve, 600));
   
   // Clear previous users
   radarUsersGroup.innerHTML = '';
@@ -2188,7 +2207,7 @@ async function startScan() {
     discoverablePeers = onlineUsers;
 
     if (onlineUsers.length === 0) {
-      setScanStatus('NO_ONLINE_DEVICES_FOUND');
+      setScanStatus('No other devices are online right now. Keep this page open and scan again.');
       renderRadarDeviceList([], 'NO_ONLINE_DEVICES_FOUND');
       return;
     }
@@ -2222,7 +2241,7 @@ async function startScan() {
       userTimers.push(timer);
     });
 
-    setScanStatus(`ONLINE_DEVICES_FOUND: ${onlineUsers.length}`);
+    setScanStatus(`${onlineUsers.length} device${onlineUsers.length === 1 ? '' : 's'} online`);
     renderRadarDeviceList(shuffled);
 
     if (onlineUsers.length > MAX_RADAR_USERS && scanStatusTextEl) {
@@ -2230,8 +2249,10 @@ async function startScan() {
     }
     animateUsers();
   } catch (err) {
-    setScanStatus('SCAN_ERROR // NETWORK_ERROR');
-    renderRadarDeviceList([], 'SCAN_ERROR // NETWORK_ERROR');
+    const msg = friendlyError(err, 'Could not scan for devices. Check your connection and try again.');
+    setScanStatus(msg);
+    renderRadarDeviceList([], msg);
+    notifyError(err, msg);
   }
 }
 
@@ -2371,3 +2392,20 @@ startInboxLoop();
 showScanButtonIfReady();
 updateStepIndicator();
 if (radarUsersGroup) startScan();
+
+let devicePollTimer = null;
+async function refreshOnlineDevicesQuietly() {
+  if (!foundDevicesList && !radarUsersGroup && !scanStatusTextEl) return;
+  try {
+    await registerPresence();
+    const devices = await getDiscoverablePeers();
+    discoverablePeers = devices;
+    if (devices.length) {
+      renderRadarDeviceList(devices);
+      if (!scanActive) setScanStatus(`${devices.length} device${devices.length === 1 ? '' : 's'} online`);
+    }
+  } catch (_) {}
+}
+if (radarUsersGroup || foundDevicesList) {
+  devicePollTimer = setInterval(refreshOnlineDevicesQuietly, 8000);
+}

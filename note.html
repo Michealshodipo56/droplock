@@ -142,7 +142,15 @@
     const lockerName = (params.get('name') || '').trim();
     const noteId     = (params.get('noteId') || '').trim();
 
-    if (!lockerName || !noteId) { window.location.href = 'index.html'; return; }
+    if (!lockerName) { window.location.replace('index.html'); return; }
+    if (!noteId) {
+      if (window.DropLockAPI?.redirectToLockerAuth) {
+        window.DropLockAPI.redirectToLockerAuth(lockerName, `locker.html?name=${encodeURIComponent(lockerName)}`);
+      } else {
+        window.location.replace(`index.html?locker=${encodeURIComponent(lockerName)}`);
+      }
+      return;
+    }
 
     // Fix nav links to carry the locker name
     const backLink = document.getElementById('note-pg-back');
@@ -225,11 +233,11 @@
 
     async function requireNoteAuth() {
       const auth = window.DropLockAPI?.ensureAuthenticatedLocker
-        ? await window.DropLockAPI.ensureAuthenticatedLocker(lockerName)
+        ? await window.DropLockAPI.ensureAuthenticatedLocker(lockerName, { allowPasswordRefresh: false })
         : { ok: false };
 
       if (!auth.ok) {
-        const returnPath = window.location.pathname.split('/').pop() + window.location.search;
+        const returnPath = `note.html?name=${encodeURIComponent(lockerName)}&noteId=${encodeURIComponent(noteId)}`;
         if (window.DropLockAPI?.redirectToLockerAuth) {
           window.DropLockAPI.redirectToLockerAuth(lockerName, returnPath);
         } else {
@@ -399,13 +407,29 @@
             </button>
           </div>
         `;
-        row.querySelector('.dl-btn').addEventListener('click', (e) => downloadFile(file, e.currentTarget));
+        row.querySelector('.dl-btn').addEventListener('click', (e) => downloadFile(file, e.currentTarget, row));
         row.querySelector('.del-btn').addEventListener('click', () => deleteNoteFile(file));
         fileListEl.appendChild(row);
       });
     }
 
-    async function downloadFile(file, btn) {
+    function setFileRowProgress(row, visible, label, pct) {
+      if (!row) return;
+      let barWrap = row.querySelector('.note-pg-file-progress');
+      if (!barWrap) {
+        barWrap = document.createElement('div');
+        barWrap.className = 'note-pg-file-progress';
+        barWrap.innerHTML = '<div class="note-pg-file-progress-track"><div class="note-pg-file-progress-bar"></div></div><span class="note-pg-file-progress-text"></span>';
+        row.appendChild(barWrap);
+      }
+      barWrap.hidden = !visible;
+      const text = barWrap.querySelector('.note-pg-file-progress-text');
+      const bar = barWrap.querySelector('.note-pg-file-progress-bar');
+      if (text) text.textContent = label || '';
+      if (bar) bar.style.width = Math.max(0, Math.min(100, pct || 0)) + '%';
+    }
+
+    async function downloadFile(file, btn, row) {
       if (btn?.disabled) return;
       const prevTitle = btn?.title || 'Download';
       if (btn) {
@@ -414,21 +438,37 @@
         btn.setAttribute('aria-busy', 'true');
         btn.title = 'Downloading…';
       }
+      setFileRowProgress(row, true, 'Preparing download…', 8);
       try {
         const res = await lockerFetch('/api/locker/files/download', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name: lockerName, fileId: file.id }),
         });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const blob = await res.blob();
-        const url  = URL.createObjectURL(blob);
-        const a    = document.createElement('a');
-        a.href = url; a.download = file.name || 'download';
-        document.body.appendChild(a); a.click(); a.remove();
-        URL.revokeObjectURL(url);
+        const save = window.DropLockAPI?.saveResponseAsDownload;
+        if (save) {
+          await save(res, file.name || 'download', (_r, total, label) => {
+            const pct = total ? Math.min(95, Math.round(_r / total * 100)) : 35;
+            setFileRowProgress(row, true, label, pct);
+          });
+        } else {
+          if (!res.ok) throw new Error('Download failed');
+          const blob = await res.blob();
+          const url  = URL.createObjectURL(blob);
+          const a    = document.createElement('a');
+          a.href = url; a.download = file.name || 'download';
+          document.body.appendChild(a); a.click(); a.remove();
+          URL.revokeObjectURL(url);
+        }
+        setFileRowProgress(row, true, 'Download started', 100);
+        setTimeout(() => setFileRowProgress(row, false), 1600);
       } catch (err) {
-        alert('Download failed: ' + err.message);
+        const msg = window.DropLockAPI?.describeError
+          ? window.DropLockAPI.describeError(err, 'Download failed. Please try again.')
+          : (err.message || 'Download failed');
+        setFileRowProgress(row, true, msg, 0);
+        if (window.DropLockAPI?.showToast) window.DropLockAPI.showToast(msg, 'error');
+        else alert(msg);
       } finally {
         if (btn) {
           btn.disabled = false;
@@ -507,7 +547,11 @@
         });
         await fetchNoteFiles();
       } catch (err) {
-        alert('Upload failed: ' + err.message);
+        const msg = window.DropLockAPI?.describeError
+          ? window.DropLockAPI.describeError(err, 'Upload failed. Please try again.')
+          : ('Upload failed: ' + err.message);
+        if (window.DropLockAPI?.showToast) window.DropLockAPI.showToast(msg, 'error');
+        else alert(msg);
       } finally {
         setDropzoneUploading(false);
       }
@@ -707,7 +751,10 @@
           if (saveBtn && !isSaving) saveBtn.textContent = 'Save';
         }, 1500);
       } catch (err) {
-        console.warn('Save failed, stored locally', err);
+        const msg = window.DropLockAPI?.describeError
+          ? window.DropLockAPI.describeError(err, 'Could not save this note.')
+          : (err.message || 'Save failed');
+        if (window.DropLockAPI?.showToast) window.DropLockAPI.showToast(msg, 'error');
         if (err && err.status === 401) {
           if (saveBtn) saveBtn.textContent = 'Session expired';
         } else {
@@ -767,7 +814,11 @@
 
           window.location.href = `locker.html?name=${encodeURIComponent(lockerName)}`;
         } catch (err) {
-          alert('Failed to delete note. Please try again.');
+          const msg = window.DropLockAPI?.describeError
+            ? window.DropLockAPI.describeError(err, 'Could not delete this note. Please try again.')
+            : 'Failed to delete note. Please try again.';
+          if (window.DropLockAPI?.showToast) window.DropLockAPI.showToast(msg, 'error');
+          else alert(msg);
           deleteBtn.disabled = false;
           deleteBtn.textContent = 'Delete note';
         }
@@ -826,8 +877,12 @@
       await Promise.all([fetchNote(), fetchNoteFiles()]);
     } catch (err) {
       console.error('Failed to load note page', err);
-      alert('Could not load this note. Please try again.');
-      window.location.href = `index.html?locker=${encodeURIComponent(lockerName)}`;
+      const msg = window.DropLockAPI?.describeError
+        ? window.DropLockAPI.describeError(err, 'Could not load this note. Please unlock the locker and try again.')
+        : 'Could not load this note. Please try again.';
+      if (window.DropLockAPI?.showToast) window.DropLockAPI.showToast(msg, 'error');
+      else alert(msg);
+      window.location.replace(`index.html?locker=${encodeURIComponent(lockerName)}`);
       return;
     }
     updateSavedSnapshot();

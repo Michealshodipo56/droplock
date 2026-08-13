@@ -86,13 +86,142 @@
   }
 
   function switchActiveApi(urlWithAltBase) {
+    var next = '';
     if (urlWithAltBase.indexOf(FALLBACK_API) === 0) {
-      window.__DROPLOCK_API_BASE_URL = FALLBACK_API;
-      try { sessionStorage.setItem('droplock.activeApi', FALLBACK_API); } catch (_) {}
+      next = FALLBACK_API;
     } else if (urlWithAltBase.indexOf(PRODUCTION_API) === 0) {
-      window.__DROPLOCK_API_BASE_URL = PRODUCTION_API;
-      try { sessionStorage.setItem('droplock.activeApi', PRODUCTION_API); } catch (_) {}
+      next = PRODUCTION_API;
     }
+    if (!next || next === window.__DROPLOCK_API_BASE_URL) return;
+    window.__DROPLOCK_API_BASE_URL = next;
+    try { sessionStorage.setItem('droplock.activeApi', next); } catch (_) {}
+    try {
+      window.dispatchEvent(new CustomEvent('droplock:api-switched', { detail: { base: next } }));
+    } catch (_) {}
+  }
+
+  function currentApiBase() {
+    return window.__DROPLOCK_API_BASE_URL || PRODUCTION_API;
+  }
+
+  async function messageFromResponse(res) {
+    var status = res && res.status;
+    var text = '';
+    try { text = String(await res.text() || '').trim(); } catch (_) {}
+    try {
+      var json = JSON.parse(text);
+      if (json && typeof json === 'object') {
+        if (json.message) return String(json.message);
+        if (json.error) return String(json.error);
+        if (json.reason === 'too_many_attempts') {
+          return 'Too many failed attempts. Use Recover Account to reset access.';
+        }
+      }
+    } catch (_) {}
+    if (status === 401 || status === 403) {
+      return 'Access denied. Unlock this locker with your password.';
+    }
+    if (status === 404) {
+      return 'Not found. The locker, note, or file may have been removed.';
+    }
+    if (status === 409) {
+      return 'This locker already exists. Try unlocking it instead.';
+    }
+    if (status === 413) {
+      return 'That file is too large to upload.';
+    }
+    if (status === 429) {
+      return 'Too many attempts. Please wait a moment or use account recovery.';
+    }
+    if (status >= 500) {
+      return 'The server is unavailable right now. Please try again in a moment.';
+    }
+    if (text && text.length < 180 && text.indexOf('<') === -1) return text;
+    if (status) return 'Request failed (error ' + status + ').';
+    return 'Something went wrong. Please try again.';
+  }
+
+  function describeError(err, fallback) {
+    var fallbackMsg = fallback || 'Something went wrong. Please try again.';
+    if (!err) return fallbackMsg;
+    if (err.status && err.message && err.message.indexOf('HTTP ') !== 0) {
+      return err.message;
+    }
+    var raw = String(err.message || err || '');
+    if (/failed to fetch|networkerror|load failed|network request failed|aborterror/i.test(raw)) {
+      return 'Could not reach the server. Check your connection and try again.';
+    }
+    if (/^HTTP \d+/.test(raw) || /^Request failed: \d+/.test(raw)) {
+      return fallbackMsg === 'Something went wrong. Please try again.'
+        ? 'The server returned an error. Please try again.'
+        : fallbackMsg;
+    }
+    return raw || fallbackMsg;
+  }
+
+  function showToast(message, type) {
+    var text = String(message || '').trim();
+    if (!text || typeof document === 'undefined') return;
+    var host = document.getElementById('droplock-toast-host');
+    if (!host) {
+      host = document.createElement('div');
+      host.id = 'droplock-toast-host';
+      host.setAttribute('aria-live', 'polite');
+      document.body.appendChild(host);
+    }
+    var toast = document.createElement('div');
+    toast.className = 'droplock-toast' + (type === 'error' ? ' droplock-toast-error' : type === 'success' ? ' droplock-toast-success' : '');
+    toast.textContent = text;
+    host.appendChild(toast);
+    setTimeout(function () {
+      toast.classList.add('droplock-toast-out');
+      setTimeout(function () { toast.remove(); }, 280);
+    }, 4200);
+  }
+
+  async function readResponseBlob(res, onProgress) {
+    if (!res.body || !res.body.getReader) {
+      if (typeof onProgress === 'function') onProgress(0, 0, 'Downloading…');
+      return res.blob();
+    }
+    var total = Number(res.headers.get('content-length') || 0);
+    var reader = res.body.getReader();
+    var chunks = [];
+    var received = 0;
+    while (true) {
+      var step = await reader.read();
+      if (step.done) break;
+      chunks.push(step.value);
+      received += step.value.length;
+      if (typeof onProgress === 'function') {
+        var pct = total ? Math.min(99, Math.round(received / total * 100)) : 0;
+        var label = total
+          ? ('Downloading ' + pct + '%…')
+          : ('Downloading ' + Math.max(1, Math.round(received / 1024)) + ' KB…');
+        onProgress(received, total, label);
+      }
+    }
+    return new Blob(chunks);
+  }
+
+  async function saveResponseAsDownload(res, fileName, onProgress) {
+    if (!res.ok) {
+      var msg = await messageFromResponse(res);
+      var err = new Error(msg);
+      err.status = res.status;
+      throw err;
+    }
+    if (typeof onProgress === 'function') onProgress(0, 0, 'Preparing download…');
+    var blob = await readResponseBlob(res, onProgress);
+    if (typeof onProgress === 'function') onProgress(blob.size, blob.size, 'Starting download…');
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = fileName || 'download';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
 
   async function fetchWithRetry(url, options, retries) {
@@ -181,13 +310,15 @@
   }
 
   function redirectToLockerAuth(lockerName, returnPath) {
+    clearLockerSession(lockerName);
     var params = new URLSearchParams();
     params.set('locker', lockerName);
     if (returnPath) params.set('return', returnPath);
     window.location.replace('index.html?' + params.toString());
   }
 
-  async function ensureAuthenticatedLocker(lockerName) {
+  async function ensureAuthenticatedLocker(lockerName, options) {
+    var allowPasswordRefresh = options && options.allowPasswordRefresh === true;
     var token = getLockerToken(lockerName);
     var password = getLockerPassword(lockerName);
     var state = { token: token };
@@ -199,17 +330,27 @@
           '/api/locker/notes?name=' + encodeURIComponent(lockerName),
           {},
           state,
-          false
+          !allowPasswordRefresh
         );
         if (res.ok) {
           return { ok: true, token: state.token || token };
         }
-      } catch (_) {}
+        if (res.status === 401 || res.status === 403) {
+          clearLockerSession(lockerName);
+          return { ok: false, error: await messageFromResponse(res) };
+        }
+      } catch (err) {
+        return { ok: false, error: describeError(err, 'Could not verify locker access.') };
+      }
     }
 
-    if (password) {
-      var newToken = await refreshLockerToken(lockerName, password);
-      if (newToken) return { ok: true, token: newToken };
+    if (allowPasswordRefresh && password) {
+      try {
+        var newToken = await refreshLockerToken(lockerName, password);
+        if (newToken) return { ok: true, token: newToken };
+      } catch (err) {
+        return { ok: false, error: describeError(err, 'Could not verify locker access.') };
+      }
     }
 
     return { ok: false };
@@ -259,7 +400,7 @@
   async function lockerFetchJSON(lockerName, path, options, state) {
     var res = await lockerFetch(lockerName, path, options, state, false);
     if (!res.ok) {
-      var err = new Error('HTTP ' + res.status);
+      var err = new Error(await messageFromResponse(res));
       err.status = res.status;
       throw err;
     }
@@ -304,7 +445,12 @@
     PRODUCTION_API: PRODUCTION_API,
     FALLBACK_API: FALLBACK_API,
     LOCAL_API: LOCAL_API,
+    currentApiBase: currentApiBase,
     fetchWithRetry: fetchWithRetry,
+    messageFromResponse: messageFromResponse,
+    describeError: describeError,
+    showToast: showToast,
+    saveResponseAsDownload: saveResponseAsDownload,
     getLockerPassword: getLockerPassword,
     getLockerToken: getLockerToken,
     setLockerToken: setLockerToken,
