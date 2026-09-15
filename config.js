@@ -24,10 +24,10 @@
         return FALLBACK_API;
       }
       if (fromQuery) {
-        try { localStorage.setItem('droplock.apiBaseUrl', fromQuery); } catch (_) {}
-        return fromQuery;
+		return '';
       }
       var fromStorage = (localStorage.getItem('droplock.apiBaseUrl') || '').trim();
+		if (fromStorage !== LOCAL_API && fromStorage !== PRODUCTION_API && fromStorage !== FALLBACK_API) return '';
       if (fromStorage === LOCAL_API && !isLocalBackendServer()) {
         return '';
       }
@@ -59,6 +59,12 @@
   var override = readOverride();
   window.__DROPLOCK_API_BASE_URL = override || resolveDefaultApi();
   window.__DROPLOCK_FALLBACK_API_BASE_URL = FALLBACK_API;
+	try {
+		for (var storageIndex = sessionStorage.length - 1; storageIndex >= 0; storageIndex--) {
+			var storageKey = sessionStorage.key(storageIndex) || '';
+			if (storageKey.indexOf('droplock.lockerPassword:') === 0) sessionStorage.removeItem(storageKey);
+		}
+	} catch (_) {}
 
   function sleep(ms) {
     return new Promise(function (resolve) { setTimeout(resolve, ms); });
@@ -231,17 +237,8 @@
     for (var attempt = 0; attempt <= maxRetries; attempt++) {
       try {
         var res = await fetch(url, options);
-        if (isRetryableStatus(res.status)) {
-          var altUrl = getAlternativeUrl(url);
-          if (altUrl && altUrl !== url) {
-            try {
-              var altRes = await fetch(altUrl, options);
-              if (altRes.ok || !isRetryableStatus(altRes.status)) {
-                switchActiveApi(altUrl);
-                return altRes;
-              }
-            } catch (_) {}
-          }
+		var method = String((options && options.method) || 'GET').toUpperCase();
+		if (method === 'GET' && isRetryableStatus(res.status)) {
           if (attempt < maxRetries) {
             await sleep(1200 * (attempt + 1));
             continue;
@@ -250,16 +247,6 @@
         return res;
       } catch (err) {
         lastError = err;
-        var altUrl = getAlternativeUrl(url);
-        if (altUrl && altUrl !== url) {
-          try {
-            var altRes = await fetch(altUrl, options);
-            if (altRes.ok || !isRetryableStatus(altRes.status)) {
-              switchActiveApi(altUrl);
-              return altRes;
-            }
-          } catch (_) {}
-        }
         if (attempt < maxRetries) {
           await sleep(1200 * (attempt + 1));
           continue;
@@ -280,11 +267,7 @@
   }
 
   function getLockerPassword(lockerName) {
-    try {
-      return (sessionStorage.getItem(lockerPasswordKey(lockerName)) || '').trim();
-    } catch (_) {
-      return '';
-    }
+	return '';
   }
 
   function getLockerToken(lockerName) {
@@ -373,7 +356,7 @@
     var token = (data.lockerToken || '').trim();
     if (token) {
       setLockerToken(lockerName, token);
-      try { sessionStorage.setItem(lockerPasswordKey(lockerName), pw); } catch (_) {}
+		try { sessionStorage.removeItem(lockerPasswordKey(lockerName)); } catch (_) {}
     }
     return token;
   }

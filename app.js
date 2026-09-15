@@ -219,16 +219,7 @@ function initRecoveryModal() {
   let lockoutLockerName = null; // set when recovery modal is triggered by a lockout
 
   function closeRecoveryModal() {
-    // If this modal was opened due to a lockout, reset the fail counter
-    // so the user gets a fresh 7 attempts when they go back
-    if (lockoutLockerName) {
-      fetch(apiUrl('/api/locker/reset-fails'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: lockoutLockerName })
-      }).catch(() => {});
-      lockoutLockerName = null;
-    }
+	lockoutLockerName = null;
     recoveryModal.classList.remove('active');
   }
 
@@ -653,8 +644,7 @@ initRecoveryModal();
 
       // Success — save to recent vaults and redirect
       try {
-        sessionStorage.setItem(`droplock.lockerPassword:${pendingLockerName}`, password);
-        if (lkToken) {
+		if (lkToken) {
           sessionStorage.setItem(`droplock.lockerToken:${pendingLockerName}`, lkToken);
         }
       } catch (e) {}
@@ -671,7 +661,7 @@ initRecoveryModal();
       // Add page-exit class for smooth transition and avoid showing homepage
       document.body.classList.add('page-exit');
       setTimeout(() => {
-        window.location.href = returnPath || `locker.html?name=${encodeURIComponent(pendingLockerName)}`;
+		window.location.href = safeReturnPath(returnPath) || `locker.html?name=${encodeURIComponent(pendingLockerName)}`;
       }, 200);
     } catch (err) {
       showError(friendlyError(err, 'Could not reach the server. Check your connection and try again.'));
@@ -706,12 +696,21 @@ initRecoveryModal();
   const returnPath = (urlParams.get('return') || '').trim();
   if (prefillLocker) {
     lockerNameInput.value = prefillLocker;
-    if (returnPath) {
-      try { sessionStorage.setItem('droplock.authReturn', returnPath); } catch (_) {}
+	if (safeReturnPath(returnPath)) {
+	  try { sessionStorage.setItem('droplock.authReturn', returnPath); } catch (_) {}
     }
     accessBtn.click();
   }
 })();
+
+function safeReturnPath(value) {
+	if (!value) return '';
+	try {
+		const target = new URL(value, window.location.href);
+		if (target.origin !== window.location.origin) return '';
+		return target.pathname.replace(/^\//, '') + target.search + target.hash;
+	} catch (_) { return ''; }
+}
 
 // --- Recent Vaults Logic ---
 (function initRecentVaults() {
@@ -1171,14 +1170,22 @@ let transferAbortController = null;
 let presenceHeartbeatTimer = null;
 let inboxPollTimer = null;
 let inboxFingerprint = '';
+let redemptionFailures = 0;
+let redemptionBlockedUntil = 0;
 
 function formatBytes(bytes, decimals = 2) {
-    if (!+bytes) return '0 Bytes';
+	bytes = Number(bytes);
+	if (!Number.isFinite(bytes) || bytes < 0) return 'Unknown size';
+	if (bytes === 0) return '0 Bytes';
     const k = 1024;
     const dm = decimals < 0 ? 0 : decimals;
     const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB'];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
     return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`;
+}
+
+function escapeMarkup(value) {
+	return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 function clearTransferProgress() {
@@ -1227,7 +1234,7 @@ function startPresenceLoop() {
   if (presenceHeartbeatTimer) {
     clearInterval(presenceHeartbeatTimer);
   }
-  presenceHeartbeatTimer = setInterval(heartbeatPresence, 8000);
+	presenceHeartbeatTimer = setInterval(() => { if (!document.hidden) heartbeatPresence(); }, 8000);
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
@@ -1287,7 +1294,7 @@ function renderIncomingTransfers(transfers) {
     const meta = document.createElement('div');
     meta.className = 'incoming-meta';
     meta.innerHTML = `
-      <div class="incoming-from">FROM_${transfer.senderName}</div>
+      <div class="incoming-from">FROM_${escapeMarkup(transfer.senderName)}</div>
       <div class="incoming-size">${transfer.fileCount} FILE${transfer.fileCount > 1 ? 'S' : ''} // ${formatBytes(transfer.totalBytes)}</div>
     `;
     item.appendChild(meta);
@@ -1297,7 +1304,10 @@ function renderIncomingTransfers(transfers) {
     transfer.files.forEach(file => {
       const row = document.createElement('div');
       row.className = 'incoming-file';
-      row.innerHTML = `<div class="incoming-file-name">${file.name}</div>`;
+	  const fileName = document.createElement('div');
+	  fileName.className = 'incoming-file-name';
+	  fileName.textContent = file.name || 'Unnamed file';
+	  row.appendChild(fileName);
 
       const actions = document.createElement('div');
       actions.className = 'incoming-file-actions';
@@ -1409,7 +1419,7 @@ function startInboxLoop() {
 
   refreshInbox();
   if (inboxPollTimer) clearInterval(inboxPollTimer);
-  inboxPollTimer = setInterval(refreshInbox, 6000);
+	inboxPollTimer = setInterval(() => { if (!document.hidden) refreshInbox(); }, 6000);
 }
 
 // ============================================
@@ -1474,11 +1484,16 @@ function setupEncryptedUpload() {
 function handleEncryptedFiles(files) {
   let validFiles = Array.from(files).slice(0, 10 - encStagedFiles.length); // Max 10
   if (validFiles.length === 0) return;
+	const oversized = validFiles.find(file => file.size > 2 * 1024 * 1024 * 1024);
+	if (oversized) { window.DropLockAPI?.showToast?.(`"${oversized.name}" exceeds the 2 GB transfer limit.`, 'error'); return; }
 
+	let duplicateCount = 0;
   validFiles.forEach(file => {
     const isDup = encStagedFiles.some(f => f.name === file.name && f.size === file.size);
     if (!isDup) encStagedFiles.push(file);
+	else duplicateCount++;
   });
+	if (duplicateCount) window.DropLockAPI?.showToast?.(`${duplicateCount} duplicate file${duplicateCount === 1 ? '' : 's'} skipped.`, 'info');
 
   renderEncryptedStagedFiles();
   
@@ -1500,7 +1515,7 @@ function renderEncryptedStagedFiles() {
     item.innerHTML = `
       <div class="ct-staged-info">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-        <span class="ct-staged-name" title="${file.name}">${file.name}</span>
+        <span class="ct-staged-name" title="${escapeMarkup(file.name)}">${escapeMarkup(file.name)}</span>
         <span class="ct-staged-size">${formatBytes(file.size)}</span>
       </div>
       <button class="ct-staged-remove" data-index="${index}" title="Remove">
@@ -1578,7 +1593,7 @@ async function generateEncryptedCode() {
       encGenerateBtn.classList.remove('is-hidden');
       encGenerateBtn.disabled = false;
     }
-    if (encGenerateError) encGenerateError.innerText = 'Upload failed. Please try again.';
+	if (encGenerateError) encGenerateError.innerText = error.message || 'Upload failed. Please try again.';
   }
 }
 
@@ -1598,6 +1613,8 @@ function resetSendPanel() {
 async function retrieveEncryptedFiles() {
   if (!encReceiveInput) return;
   const code = encReceiveInput.value.trim().toUpperCase();
+	const remainingWait = redemptionBlockedUntil - Date.now();
+	if (remainingWait > 0) { if (encReceiveError) encReceiveError.innerText = `Please wait ${Math.ceil(remainingWait / 1000)} seconds before trying again.`; return; }
 
   if (code.length !== 8) {
     if (encReceiveError) encReceiveError.innerText = 'Please enter a valid 8-character code.';
@@ -1613,6 +1630,8 @@ async function retrieveEncryptedFiles() {
     if (encRecvLoading) encRecvLoading.classList.add('is-hidden');
 
     if (!res.ok) {
+	  redemptionFailures++;
+	  redemptionBlockedUntil = Date.now() + Math.min(30000, 1000 * (2 ** Math.min(redemptionFailures, 5)));
       if (res.status === 404) {
         if (encReceiveError) encReceiveError.innerText = 'Code not found or has expired.';
       } else {
@@ -1623,6 +1642,8 @@ async function retrieveEncryptedFiles() {
     }
 
     const data = await res.json();
+	redemptionFailures = 0;
+	redemptionBlockedUntil = 0;
 
     if (data.senderId === mySessionId) {
       if (encReceiveError) encReceiveError.innerText = 'This is your own transfer code.';
@@ -1662,10 +1683,10 @@ function renderEncryptedIncomingList(code, files) {
     fileEl.innerHTML = `
       <div class="ct-incoming-name">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-        <span class="ct-incoming-name-text" title="${file.name}">${file.name}</span>
+        <span class="ct-incoming-name-text" title="${escapeMarkup(file.name)}">${escapeMarkup(file.name)}</span>
         <span class="ct-incoming-size">${formatBytes(file.size)}</span>
       </div>
-      <button class="ct-dl-btn" data-code="${code}" data-fileid="${file.id}" data-filename="${file.name}">
+	  <button class="ct-dl-btn">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
         Download
       </button>
@@ -1673,11 +1694,12 @@ function renderEncryptedIncomingList(code, files) {
     encIncomingList.appendChild(fileEl);
   });
   
-  encIncomingList.querySelectorAll('.ct-dl-btn').forEach(btn => {
+	encIncomingList.querySelectorAll('.ct-dl-btn').forEach((btn, index) => {
     btn.addEventListener('click', async (e) => {
-      const fetchCode = btn.getAttribute('data-code');
-      const fetchFileId = btn.getAttribute('data-fileid');
-      const fileName = btn.getAttribute('data-filename') || 'download';
+	  const selectedFile = files[index] || {};
+	  const fetchCode = code;
+	  const fetchFileId = selectedFile.id;
+	  const fileName = selectedFile.name || 'download';
       const dlUrl = apiUrl(`/api/transfers/encrypted/download?code=${encodeURIComponent(fetchCode)}&fileId=${encodeURIComponent(fetchFileId)}`);
 
       btn.disabled = true;
@@ -1812,7 +1834,10 @@ function showFilesStaged(files) {
 async function processFiles(files) {
     if (!files || files.length === 0) return;
 
-    const incomingFiles = Array.from(files);
+	const incomingFiles = Array.from(files).filter(file => !stagedFiles.some(existing => existing.name === file.name && existing.size === file.size));
+	if (!incomingFiles.length) { window.DropLockAPI?.showToast?.('Those files are already staged.', 'info'); return; }
+	const oversized = incomingFiles.find(file => file.size > 2 * 1024 * 1024 * 1024);
+	if (oversized) { window.DropLockAPI?.showToast?.(`"${oversized.name}" exceeds the 2 GB transfer limit.`, 'error'); return; }
     await showFilesStaged(incomingFiles);
 
     // Add to state safely converting FileList to Array
@@ -1841,7 +1866,7 @@ function renderStagedFiles() {
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
               </div>
               <div class="file-info">
-                <span class="file-name">${file.name}</span>
+				<span class="file-name">${escapeMarkup(file.name)}</span>
                 <span class="file-meta">${formatBytes(file.size)}</span>
               </div>
               <div class="file-actions">
@@ -2407,5 +2432,5 @@ async function refreshOnlineDevicesQuietly() {
   } catch (_) {}
 }
 if (radarUsersGroup || foundDevicesList) {
-  devicePollTimer = setInterval(refreshOnlineDevicesQuietly, 8000);
+	devicePollTimer = setInterval(() => { if (!document.hidden) refreshOnlineDevicesQuietly(); }, 8000);
 }

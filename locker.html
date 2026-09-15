@@ -8,7 +8,7 @@
   <meta property="og:description" content="Access your DropLock locker to store private notes, manage files, and keep sensitive data inside a secure session.">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: https://images.unsplash.com; connect-src *;">
+	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-IyGR6TRIHUlcR/la/OYouFhCfp1Xi7jwyqBx0WV5cQo=' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: https://images.unsplash.com; connect-src 'self' https://droplock-backend-vesm.onrender.com https://droplock-backend-26ez.onrender.com http://localhost:8080;">
   <title>DropLock - Secure Vault</title>
   <link rel="icon" type="image/png" href="images/droplock-icon.png">
   <link rel="stylesheet" href="style.css">
@@ -184,9 +184,9 @@
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
       </div>
       <h2 class="lk-modal-title">Change Password</h2>
-      <input id="cp-old-password" type="password" class="lk-modal-input" placeholder="Current password" autocomplete="current-password">
-      <input id="cp-new-password" type="password" class="lk-modal-input" placeholder="New password" autocomplete="new-password">
-      <input id="cp-confirm-password" type="password" class="lk-modal-input" placeholder="Confirm new password" autocomplete="new-password">
+	  <input id="cp-old-password" type="password" class="lk-modal-input" placeholder="Current password" autocomplete="current-password" maxlength="1024">
+	  <input id="cp-new-password" type="password" class="lk-modal-input" placeholder="New password" autocomplete="new-password" maxlength="1024">
+	  <input id="cp-confirm-password" type="password" class="lk-modal-input" placeholder="Confirm new password" autocomplete="new-password" maxlength="1024">
       <div class="lk-modal-actions">
         <button class="lk-btn-secondary" id="cp-modal-cancel">Cancel</button>
         <button class="lk-btn-primary" id="cp-modal-confirm">Save</button>
@@ -236,10 +236,10 @@
 
   <script src="app.js"></script>
   <script>
-  // Fallback: if DOMPurify failed to load (offline / CSP), provide a no-op so the app doesn't crash
+	// Safe text-only fallback when the sanitizer cannot load.
   if (typeof DOMPurify === 'undefined') {
-    window.DOMPurify = { sanitize: function(s) { return s; } };
-    console.warn('DOMPurify failed to load — XSS sanitization is inactive.');
+	window.DOMPurify = { sanitize: function(s) { const d = document.createElement('div'); d.textContent = String(s || ''); return d.innerHTML; } };
+	console.warn('DOMPurify failed to load — rich text is disabled for safety.');
   }
   (async function initLockerPage() {
     const API_BASE = window.__DROPLOCK_API_BASE_URL || 'https://droplock-backend-vesm.onrender.com';
@@ -344,6 +344,8 @@
     }
 
     function formatSize(bytes) {
+	  bytes = Number(bytes);
+	  if (!Number.isFinite(bytes) || bytes < 0) return 'Unknown size';
       if (bytes < 1024) return `${bytes} B`;
       if (bytes < 1048576) return `${(bytes/1024).toFixed(1)} KB`;
       if (bytes < 1073741824) return `${(bytes/1048576).toFixed(1)} MB`;
@@ -434,11 +436,10 @@
         // Wait for the server to persist the note before navigating,
         // so note.html doesn't get a "note not found" response.
         try {
-          const password = window.DropLockAPI?.getLockerPassword(lockerName) || storedPassword || '';
           const res = await fetchLocker('/api/locker/notes', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name: lockerName, noteId: newId, title: 'New Note', content: '', password }),
+			body: JSON.stringify({ name: lockerName, noteId: newId, title: 'New Note', content: '' }),
           });
           if (!res.ok) throw new Error('HTTP ' + res.status);
         } catch (_) {
@@ -463,7 +464,7 @@
         row.innerHTML = `
           <div class="lk-file-type-icon">${fileTypeIcon(file.name, file.contentType)}</div>
           <div class="lk-file-info">
-            <span class="lk-file-name">${file.name}</span>
+			<span class="lk-file-name">${escapeHtml(file.name || 'Unnamed file')}</span>
             <span class="lk-file-meta">${formatSize(file.size || 0)} • Encrypted</span>
           </div>
           <div class="lk-file-actions">
@@ -594,13 +595,20 @@
             fileId: file.id,
           }),
         });
-        if (!res.ok) console.warn('Delete server error', res.status);
-      } catch (err) { console.warn('Delete failed', err); }
+		if (!res.ok) throw new Error(await res.text());
+	  } catch (err) {
+		deletedFileIds = deletedFileIds.filter(id => id !== file.id);
+		allFiles.push(file);
+		renderFileList(); saveCache();
+		window.DropLockAPI?.showToast?.('Delete failed. The file was restored to the list.', 'error');
+	  }
     }
 
     // ── File upload ──────────────────────────────────────────
     async function uploadFiles(fileArr) {
       if (!fileArr.length) return;
+	  const oversized = fileArr.find(file => file.size > 1024 * 1024 * 1024);
+	  if (oversized) { window.DropLockAPI?.showToast?.(`"${oversized.name}" exceeds the 1 GB limit.`, 'error'); return; }
       const note = notes.find(n => n.id === activeNoteId) || notes[0];
       if (!note) {
         alert('Create a note first before uploading files. Files are attached to notes.');
@@ -632,7 +640,7 @@
             text.textContent = `Uploading ${p}%…`;
           }
         };
-        xhr.onload = () => xhr.status < 300 ? resolve() : reject(new Error('Upload failed'));
+		xhr.onload = () => { if (xhr.status < 300) resolve(); else { const error = new Error(xhr.responseText || 'Upload failed'); error.status = xhr.status; reject(error); } };
         xhr.onerror = () => reject(new Error('Network error'));
         xhr.send(form);
       }).then(async () => {
@@ -809,9 +817,9 @@
       try {
         const res = await fetchLocker('/api/locker/change-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: lockerName, oldPassword: oldPw, newPassword: newPw }) });
         if (!res.ok) throw new Error(await res.text());
-        lockerToken = '';
-        sessionStorage.removeItem(tokenKey);
-        cpModal.style.display = 'none';
+		window.DropLockAPI?.clearLockerSession?.(lockerName);
+		cpModal.style.display = 'none';
+		window.location.replace(`index.html?locker=${encodeURIComponent(lockerName)}`);
       } catch (err) {
         cpError.textContent = `Failed: ${err.message}`;
         cpConfirmBtn.disabled = false; cpConfirmBtn.textContent = 'Save';
@@ -900,9 +908,7 @@
     bindDropzone();
 
     const tokenKey = 'droplock.lockerToken:' + lockerName;
-    const passwordKey = 'droplock.lockerPassword:' + lockerName;
-    let storedPassword = (window.DropLockAPI?.getLockerPassword(lockerName) || sessionStorage.getItem(passwordKey) || '').trim();
-    lockerToken = (window.DropLockAPI?.getLockerToken(lockerName) || sessionStorage.getItem(tokenKey) || '').trim();
+	lockerToken = (window.DropLockAPI?.getLockerToken(lockerName) || sessionStorage.getItem(tokenKey) || '').trim();
     authState.token = lockerToken;
 
     setSyncLabel('Verifying access…');
@@ -928,7 +934,6 @@
 
       lockerToken = auth.token || lockerToken;
       authState.token = lockerToken;
-      storedPassword = window.DropLockAPI?.getLockerPassword(lockerName) || storedPassword;
       document.body.classList.remove('lk-auth-pending');
 
       try {

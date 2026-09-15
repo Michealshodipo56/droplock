@@ -8,7 +8,7 @@
   <meta property="og:description" content="Securely edit and save files in your DropLock note.">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: https://images.unsplash.com; connect-src *;">
+	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-FGoJhaxQHbIpkdJ87vgQEyoJ2XjPSMkXmDhDmTXBMxU=' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: https://images.unsplash.com; connect-src 'self' https://droplock-backend-vesm.onrender.com https://droplock-backend-26ez.onrender.com http://localhost:8080;">
   <link rel="icon" type="image/png" href="images/droplock-icon.png">
   <link rel="stylesheet" href="style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -130,10 +130,10 @@
 
   <script src="app.js"></script>
   <script>
-  // Fallback: if DOMPurify failed to load (offline / CSP), provide a no-op so the app doesn't crash
+	// Safe text-only fallback when the sanitizer cannot load.
   if (typeof DOMPurify === 'undefined') {
-    window.DOMPurify = { sanitize: function(s) { return s; } };
-    console.warn('DOMPurify failed to load — XSS sanitization is inactive.');
+	window.DOMPurify = { sanitize: function(s) { const d = document.createElement('div'); d.textContent = String(s || ''); return d.innerHTML; } };
+	console.warn('DOMPurify failed to load — rich text is disabled for safety.');
   }
   (async function initNotePage() {
     const API_BASE = window.__DROPLOCK_API_BASE_URL || 'https://droplock-backend-vesm.onrender.com';
@@ -346,6 +346,15 @@
       } catch (_) {}
     }
 
+	function removeFileTombstone(fileId) {
+		try {
+			const cached = loadLockerCache();
+			if (!cached) return;
+			cached.deletedFileIds = (cached.deletedFileIds || []).filter(id => id !== fileId);
+			localStorage.setItem(CACHE_KEY, JSON.stringify(cached));
+		} catch (_) {}
+	}
+
     function updateLockerCache(updatedNote, updatedFiles) {
       try {
         const cached = loadLockerCache() || { notes: [], files: [], deletedFileIds: [], deletedNoteIds: [], activeNoteId: noteId };
@@ -395,7 +404,7 @@
         row.className = 'note-pg-file-row';
         row.innerHTML = `
           <span class="lk-file-type-icon" style="flex-shrink:0;">${fileTypeIcon(file.name, file.contentType)}</span>
-          <span class="note-pg-file-name" title="${file.name}">${file.name}</span>
+		  <span class="note-pg-file-name"></span>
           <span style="font-size:0.72rem;color:var(--text-muted);flex-shrink:0;">${formatSize(file.size)}</span>
           <div class="note-pg-file-actions">
             <button class="note-pg-file-btn dl-btn" title="Download">
@@ -406,6 +415,9 @@
             </button>
           </div>
         `;
+		const nameEl = row.querySelector('.note-pg-file-name');
+		nameEl.textContent = file.name || 'Unnamed file';
+		nameEl.title = file.name || 'Unnamed file';
         row.querySelector('.dl-btn').addEventListener('click', (e) => downloadFile(file, e.currentTarget, row));
         row.querySelector('.del-btn').addEventListener('click', () => deleteNoteFile(file));
         fileListEl.appendChild(row);
@@ -494,7 +506,13 @@
           }),
         });
         if (!res.ok) throw new Error('HTTP ' + res.status);
-      } catch (err) { console.warn('Delete failed', err); }
+	  } catch (err) {
+		noteFiles.push(file);
+		removeFileTombstone(file.id);
+		renderFileList();
+		updateLockerCache(currentNote, noteFiles);
+		window.DropLockAPI?.showToast?.('Delete failed. The file was restored to the list.', 'error');
+	  }
     }
 
     // ── File upload ──────────────────────────────────────
@@ -520,6 +538,8 @@
 
     async function uploadFiles(fileArr) {
       if (!fileArr.length || !dropzone) return;
+	  const oversized = fileArr.find(file => file.size > 1024 * 1024 * 1024);
+	  if (oversized) { window.DropLockAPI?.showToast?.(`"${oversized.name}" exceeds the 1 GB limit.`, 'error'); return; }
       setDropzoneUploading(true, 'Uploading 0%…');
 
       const form = new FormData();
@@ -539,7 +559,7 @@
           };
           xhr.onload = () => {
             if (xhr.status < 300) resolve();
-            else reject(new Error(`Server error ${xhr.status}: ${xhr.responseText || 'Upload failed'}`));
+			else { const error = new Error(xhr.responseText || 'Upload failed'); error.status = xhr.status; reject(error); }
           };
           xhr.onerror = () => reject(new Error('Network error'));
           xhr.send(form);
@@ -622,9 +642,9 @@
 
     // ── Data loading ─────────────────────────────────────
     async function fetchNoteFiles() {
-      const hidden = getDeletedFileIds();
       try {
-        const resp = await lockerFetchJSON(`/api/locker/files?name=${encodeURIComponent(lockerName)}&noteId=${encodeURIComponent(noteId)}`);
+		const resp = await lockerFetchJSON(`/api/locker/files?name=${encodeURIComponent(lockerName)}&noteId=${encodeURIComponent(noteId)}`);
+		const hidden = getDeletedFileIds();
         noteFiles = (resp.files || []).filter(f => !hidden.has(f.id));
         renderFileList();
         updateLockerCache(currentNote, noteFiles);
@@ -651,11 +671,10 @@
             updateLockerCache(currentNote, undefined);
             // Persist it now so it actually exists on the server going forward.
             try {
-              const password = window.DropLockAPI?.getLockerPassword(lockerName) || '';
-              await lockerFetchJSON('/api/locker/notes', {
+			  await lockerFetchJSON('/api/locker/notes', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name: lockerName, noteId, title: currentNote.title, content: currentNote.content, password }),
+				body: JSON.stringify({ name: lockerName, noteId, title: currentNote.title, content: currentNote.content }),
               });
             } catch (_) { /* will retry on next save */ }
             return;
@@ -733,14 +752,14 @@
         saveBtn.disabled = true;
       }
       try {
-        const password = window.DropLockAPI?.getLockerPassword(lockerName) || '';
-        await lockerFetchJSON('/api/locker/notes', {
+		const saved = await lockerFetchJSON('/api/locker/notes', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: lockerName, noteId: noteId, title, content, password }),
-        });
+		  body: JSON.stringify({ name: lockerName, noteId: noteId, title, content, expectedUpdatedAt: currentNote.updatedAt || '' }),
+		});
         currentNote.title = title;
-        currentNote.content = content;
+		currentNote.content = content;
+		if (saved.note?.updatedAt) currentNote.updatedAt = saved.note.updatedAt;
         // Keep the title field in sync with the resolved/auto-derived title so
         // the unsaved-changes check doesn't false-positive right after saving.
         titleInput.value = titleForEditor(title);
@@ -754,9 +773,12 @@
           ? window.DropLockAPI.describeError(err, 'Could not save this note.')
           : (err.message || 'Save failed');
         if (window.DropLockAPI?.showToast) window.DropLockAPI.showToast(msg, 'error');
-        if (err && err.status === 401) {
+		if (err && err.status === 401) {
           if (saveBtn) saveBtn.textContent = 'Session expired';
-        } else {
+		} else if (err && err.status === 409) {
+		  if (saveBtn) saveBtn.textContent = 'Conflict';
+		  window.DropLockAPI?.showToast?.('This note changed in another tab. Reload before saving again.', 'error');
+		} else {
           if (saveBtn) saveBtn.textContent = 'Save failed';
         }
       } finally {
@@ -778,6 +800,14 @@
         saveNote();
       }
     });
+
+	let autosaveTimer;
+	function scheduleAutosave() {
+		clearTimeout(autosaveTimer);
+		autosaveTimer = setTimeout(() => { if (hasUnsavedChanges()) saveNote(); }, 1200);
+	}
+	titleInput.addEventListener('input', scheduleAutosave);
+	editor.addEventListener('input', scheduleAutosave);
 
     // ── Delete ───────────────────────────────────────────
     if (deleteBtn) {
@@ -849,11 +879,10 @@
         } catch (_) {}
 
         try {
-          const password = window.DropLockAPI?.getLockerPassword(lockerName) || '';
-          await lockerFetchJSON('/api/locker/notes', {
+		  await lockerFetchJSON('/api/locker/notes', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name: lockerName, noteId: newId, title: 'New Note', content: '', password }),
+			body: JSON.stringify({ name: lockerName, noteId: newId, title: 'New Note', content: '' }),
           });
         } catch (_) {
           // Server unreachable — the new note page will load it from cache.
