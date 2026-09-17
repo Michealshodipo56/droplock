@@ -8,7 +8,7 @@
   <meta property="og:description" content="Securely edit and save files in your DropLock note.">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
-	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-m5u8IkqU0QgxCG5mpRvoGcDKwhw2ASlGtfMc6dPWLFA='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: https://images.unsplash.com; connect-src 'self' https://droplock-backend-vesm.onrender.com https://droplock-backend-26ez.onrender.com http://localhost:8080;">
+	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-15iFPTScupSKYjqnE2mQpLcyyNi+fUB2gIzJ4CDJ0DQ='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: https://images.unsplash.com; connect-src 'self' https://droplock-backend-vesm.onrender.com https://droplock-backend-26ez.onrender.com http://localhost:8080;">
   <link rel="icon" type="image/png" href="images/droplock-icon.png">
   <link rel="stylesheet" href="style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -139,6 +139,18 @@
         <button class="lk-btn-primary" id="note-leave-save" type="button">Save &amp; leave</button>
         <button class="lk-btn-secondary" id="note-leave-discard" type="button">Leave without saving</button>
         <button class="note-leave-cancel" id="note-leave-cancel" type="button">Keep editing</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="lk-modal-overlay note-leave-overlay" id="note-delete-overlay" hidden>
+    <div class="lk-modal note-leave-dialog" role="dialog" aria-modal="true" aria-labelledby="note-delete-title" aria-describedby="note-delete-description">
+      <div class="note-leave-icon note-delete-icon" aria-hidden="true"><i class="fa-regular fa-trash-can"></i></div>
+      <h2 class="lk-modal-title" id="note-delete-title">Delete note?</h2>
+      <p class="lk-modal-desc" id="note-delete-description"></p>
+      <div class="note-delete-actions">
+        <button class="lk-btn-secondary" id="note-delete-cancel" type="button">Cancel</button>
+        <button class="lk-btn-danger" id="note-delete-confirm" type="button">Delete note</button>
       </div>
     </div>
   </div>
@@ -349,16 +361,17 @@
 
     leaveCancelBtn.addEventListener('click', closeLeaveDialog);
     leaveOverlay.addEventListener('click', e => { if (e.target === leaveOverlay) closeLeaveDialog(); });
-    leaveOverlay.addEventListener('keydown', e => {
-      if (e.key === 'Escape') { closeLeaveDialog(); return; }
+    function handleModalKeydown(overlay, e, close) {
+      if (e.key === 'Escape') { close(); return; }
       if (e.key !== 'Tab') return;
-      const buttons = Array.from(leaveOverlay.querySelectorAll('button:not(:disabled)'));
+      const buttons = Array.from(overlay.querySelectorAll('button:not(:disabled)'));
       if (!buttons.length) return;
       const first = buttons[0];
       const last = buttons[buttons.length - 1];
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    });
+    }
+    leaveOverlay.addEventListener('keydown', e => handleModalKeydown(leaveOverlay, e, closeLeaveDialog));
     document.getElementById('note-leave-discard').addEventListener('click', () => {
       const action = pendingNavigation;
       closeLeaveDialog();
@@ -377,6 +390,35 @@
       closeLeaveDialog();
       action?.();
     });
+
+    const deleteOverlay = document.getElementById('note-delete-overlay');
+    const deleteCancelBtn = document.getElementById('note-delete-cancel');
+    const deleteConfirmBtn = document.getElementById('note-delete-confirm');
+    let resolveDelete = null;
+    let deletePreviousFocus = null;
+
+    function closeDeleteDialog(confirmed) {
+      deleteOverlay.hidden = true;
+      const resolve = resolveDelete;
+      resolveDelete = null;
+      deletePreviousFocus?.focus();
+      resolve?.(confirmed);
+    }
+
+    function confirmDeletion(kind, name) {
+      document.getElementById('note-delete-title').textContent = `Delete ${kind}?`;
+      document.getElementById('note-delete-description').textContent = `“${name}” will be permanently deleted. This cannot be undone.`;
+      deleteConfirmBtn.textContent = `Delete ${kind}`;
+      deletePreviousFocus = document.activeElement;
+      deleteOverlay.hidden = false;
+      deleteCancelBtn.focus();
+      return new Promise(resolve => { resolveDelete = resolve; });
+    }
+
+    deleteCancelBtn.addEventListener('click', () => closeDeleteDialog(false));
+    deleteConfirmBtn.addEventListener('click', () => closeDeleteDialog(true));
+    deleteOverlay.addEventListener('click', e => { if (e.target === deleteOverlay) closeDeleteDialog(false); });
+    deleteOverlay.addEventListener('keydown', e => handleModalKeydown(deleteOverlay, e, () => closeDeleteDialog(false)));
 
     // ── Cache key (shared with locker.html) ─────────────
     const CACHE_KEY = `droplock.lockerCache:${lockerName}`;
@@ -547,7 +589,7 @@
     }
 
     async function deleteNoteFile(file) {
-      if (!confirm(`Delete "${file.name}"?`)) return;
+      if (!await confirmDeletion('file', file.name)) return;
       tombstoneFile(file.id);
       noteFiles = noteFiles.filter(f => f.id !== file.id);
       renderFileList();
@@ -870,7 +912,7 @@
         const label = window.DropLockAPI?.displayNoteTitle
           ? window.DropLockAPI.displayNoteTitle(currentNote?.title, currentNote?.content)
           : (currentNote?.title || 'this note').trim();
-        if (!confirm(`Delete "${label}"? This cannot be undone.`)) return;
+        if (!await confirmDeletion('note', label)) return;
 
         deleteBtn.disabled = true;
         deleteBtn.textContent = 'Deleting…';
