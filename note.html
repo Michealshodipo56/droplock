@@ -8,7 +8,7 @@
   <meta property="og:description" content="Securely edit and save files in your DropLock note.">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
-	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-FGoJhaxQHbIpkdJ87vgQEyoJ2XjPSMkXmDhDmTXBMxU=' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: https://images.unsplash.com; connect-src 'self' https://droplock-backend-vesm.onrender.com https://droplock-backend-26ez.onrender.com http://localhost:8080;">
+	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-m5u8IkqU0QgxCG5mpRvoGcDKwhw2ASlGtfMc6dPWLFA='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: https://images.unsplash.com; connect-src 'self' https://droplock-backend-vesm.onrender.com https://droplock-backend-26ez.onrender.com http://localhost:8080;">
   <link rel="icon" type="image/png" href="images/droplock-icon.png">
   <link rel="stylesheet" href="style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16,7 +16,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <script src="config.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.2.7/purify.min.js" integrity="sha512-78KH17QLT5e55GJqP76vutp1D2iAoy06WcYBXB6iBCsmO6wWzx0Qdg8EDpm8mKXv68BcvHOyeeP4wxAL==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="purify.min.js"></script>
+  <script src="note-content.js"></script>
 </head>
 <body class="lk-body note-page note-pg-loading">
 
@@ -128,14 +129,28 @@
     </div>
   </main>
 
+  <div class="lk-modal-overlay note-leave-overlay" id="note-leave-overlay" hidden>
+    <div class="lk-modal note-leave-dialog" role="dialog" aria-modal="true" aria-labelledby="note-leave-title" aria-describedby="note-leave-description">
+      <div class="note-leave-icon" aria-hidden="true"><i class="fa-regular fa-floppy-disk"></i></div>
+      <h2 class="lk-modal-title" id="note-leave-title">Unsaved changes</h2>
+      <p class="lk-modal-desc" id="note-leave-description">Your note has changes that haven’t been saved. What would you like to do before leaving?</p>
+      <p class="note-leave-status" id="note-leave-status" role="status" aria-live="polite"></p>
+      <div class="note-leave-actions">
+        <button class="lk-btn-primary" id="note-leave-save" type="button">Save &amp; leave</button>
+        <button class="lk-btn-secondary" id="note-leave-discard" type="button">Leave without saving</button>
+        <button class="note-leave-cancel" id="note-leave-cancel" type="button">Keep editing</button>
+      </div>
+    </div>
+  </div>
+
   <script src="app.js"></script>
   <script>
-	// Safe text-only fallback when the sanitizer cannot load.
-  if (typeof DOMPurify === 'undefined') {
-	window.DOMPurify = { sanitize: function(s) { const d = document.createElement('div'); d.textContent = String(s || ''); return d.innerHTML; } };
-	console.warn('DOMPurify failed to load — rich text is disabled for safety.');
-  }
   (async function initNotePage() {
+    if (typeof DOMPurify === 'undefined' || !window.DropLockNoteContent) {
+      document.querySelector('.note-pg-loader-title').textContent = 'Note editor unavailable';
+      document.querySelector('.note-pg-loader-sub').textContent = 'Reload this page to restore safe note formatting. Your note has not been changed.';
+      return;
+    }
     const API_BASE = window.__DROPLOCK_API_BASE_URL || 'https://droplock-backend-vesm.onrender.com';
     const params  = new URLSearchParams(window.location.search);
     const lockerName = (params.get('name') || '').trim();
@@ -256,7 +271,8 @@
     let noteFiles  = [];
     let currentNote = null;
     let currentFontSize = 3;
-    let isDirty = false;
+    let savedSnapshot = null;
+    let bypassUnloadGuard = false;
 
     function resolveSavedTitle(inputTitle, content) {
       if (window.DropLockAPI?.resolveNoteTitle) {
@@ -275,36 +291,46 @@
       return (storedTitle || '').trim();
     }
 
-    function markDirty() {
-      if (!authVerified) return;
-      const title = titleInput.value.trim();
-      const content = DOMPurify.sanitize(editor.innerHTML);
-      isDirty = title !== titleForEditor(currentNote?.title) ||
-        content !== (currentNote?.content || '');
+    function readEditorSnapshot() {
+      return { title: titleInput.value, content: DOMPurify.sanitize(editor.innerHTML) };
     }
 
-    function updateSavedSnapshot() {
-      isDirty = false;
+    function updateSavedSnapshot(snapshot = readEditorSnapshot()) {
+      savedSnapshot = snapshot;
     }
 
     function hasUnsavedChanges() {
-      const title = titleInput.value.trim();
-      const content = DOMPurify.sanitize(editor.innerHTML);
-      return title !== titleForEditor(currentNote?.title) ||
-        content !== (currentNote?.content || '');
+      if (!authVerified || !currentNote || !savedSnapshot) return false;
+      const current = readEditorSnapshot();
+      return current.title !== savedSnapshot.title || current.content !== savedSnapshot.content;
     }
 
-    function confirmLeaveIfDirty() {
-      if (!hasUnsavedChanges()) return true;
-      return confirm('You have unsaved changes. Leave without saving?');
+    const leaveOverlay = document.getElementById('note-leave-overlay');
+    const leaveSaveBtn = document.getElementById('note-leave-save');
+    const leaveCancelBtn = document.getElementById('note-leave-cancel');
+    const leaveStatus = document.getElementById('note-leave-status');
+    let pendingNavigation = null;
+    let previousFocus = null;
+
+    function closeLeaveDialog() {
+      leaveOverlay.hidden = true;
+      pendingNavigation = null;
+      leaveStatus.textContent = '';
+      previousFocus?.focus();
+    }
+
+    function requestNavigation(action) {
+      if (!hasUnsavedChanges()) { action(); return; }
+      pendingNavigation = action;
+      previousFocus = document.activeElement;
+      leaveStatus.textContent = '';
+      leaveOverlay.hidden = false;
+      leaveCancelBtn.focus();
     }
 
     function bindUnsavedGuards() {
-      titleInput.addEventListener('input', markDirty);
-      editor.addEventListener('input', markDirty);
-
       window.addEventListener('beforeunload', (e) => {
-        if (!hasUnsavedChanges()) return;
+        if (bypassUnloadGuard || !hasUnsavedChanges()) return;
         e.preventDefault();
         e.returnValue = '';
       });
@@ -313,14 +339,44 @@
         const href = link.getAttribute('href');
         if (!href || href.startsWith('#') || href.startsWith('http') || href.startsWith('//')) return;
         link.addEventListener('click', (e) => {
-          if (!hasUnsavedChanges()) return;
-          if (!confirmLeaveIfDirty()) {
-            e.preventDefault();
-            e.stopImmediatePropagation();
-          }
+          if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !hasUnsavedChanges()) return;
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          requestNavigation(() => { bypassUnloadGuard = true; window.location.href = link.href; });
         }, true);
       });
     }
+
+    leaveCancelBtn.addEventListener('click', closeLeaveDialog);
+    leaveOverlay.addEventListener('click', e => { if (e.target === leaveOverlay) closeLeaveDialog(); });
+    leaveOverlay.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { closeLeaveDialog(); return; }
+      if (e.key !== 'Tab') return;
+      const buttons = Array.from(leaveOverlay.querySelectorAll('button:not(:disabled)'));
+      if (!buttons.length) return;
+      const first = buttons[0];
+      const last = buttons[buttons.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
+    document.getElementById('note-leave-discard').addEventListener('click', () => {
+      const action = pendingNavigation;
+      closeLeaveDialog();
+      action?.();
+    });
+    leaveSaveBtn.addEventListener('click', async () => {
+      leaveSaveBtn.disabled = true;
+      leaveStatus.textContent = 'Saving your note…';
+      const saved = await saveNote();
+      leaveSaveBtn.disabled = false;
+      if (!saved || hasUnsavedChanges()) {
+        leaveStatus.textContent = 'Your note could not be fully saved. Please try again or keep editing.';
+        return;
+      }
+      const action = pendingNavigation;
+      closeLeaveDialog();
+      action?.();
+    });
 
     // ── Cache key (shared with locker.html) ─────────────
     const CACHE_KEY = `droplock.lockerCache:${lockerName}`;
@@ -667,7 +723,8 @@
           if (cachedNote) {
             currentNote = { id: cachedNote.id, title: cachedNote.title || '', content: cachedNote.content || '' };
             titleInput.value = titleForEditor(currentNote.title);
-            editor.innerHTML = DOMPurify.sanitize(currentNote.content);
+            currentNote.content = window.DropLockNoteContent.recoverEscapedRichText(currentNote.content);
+            editor.innerHTML = currentNote.content;
             updateLockerCache(currentNote, undefined);
             // Persist it now so it actually exists on the server going forward.
             try {
@@ -682,9 +739,10 @@
           window.location.href = `locker.html?name=${encodeURIComponent(lockerName)}`;
           return;
         }
-        currentNote = { id: note.id, title: note.title || '', content: note.content || '' };
+        currentNote = { id: note.id, title: note.title || '', content: note.content || '', updatedAt: note.updatedAt || '' };
         titleInput.value = titleForEditor(currentNote.title);
-        editor.innerHTML = DOMPurify.sanitize(currentNote.content);
+        currentNote.content = window.DropLockNoteContent.recoverEscapedRichText(currentNote.content);
+        editor.innerHTML = currentNote.content;
         updateLockerCache(currentNote, undefined);
       } catch (err) {
         if (!authVerified) throw err;
@@ -693,7 +751,8 @@
         if (cn) {
           currentNote = { id: cn.id, title: cn.title || '', content: cn.content || '' };
           titleInput.value = titleForEditor(currentNote.title);
-          editor.innerHTML = DOMPurify.sanitize(currentNote.content);
+          currentNote.content = window.DropLockNoteContent.recoverEscapedRichText(currentNote.content);
+          editor.innerHTML = currentNote.content;
           console.warn('Using cached note — server unavailable', err);
           return;
         }
@@ -737,13 +796,11 @@
     let isSaving = false;
 
     async function saveNote() {
-      if (!currentNote || isSaving) return;
+      if (!currentNote || isSaving) return false;
       const content = DOMPurify.sanitize(editor.innerHTML);
-      const title   = resolveSavedTitle(titleInput.value, content);
-      currentNote.title   = title;
-      currentNote.content = content;
-
-      updateLockerCache(currentNote, noteFiles);
+      const editorTitle = titleInput.value;
+      const title = resolveSavedTitle(editorTitle, content);
+      updateLockerCache({ ...currentNote, title, content }, noteFiles);
 
       isSaving = true;
       const prevLabel = saveBtn ? saveBtn.textContent : '';
@@ -762,12 +819,15 @@
 		if (saved.note?.updatedAt) currentNote.updatedAt = saved.note.updatedAt;
         // Keep the title field in sync with the resolved/auto-derived title so
         // the unsaved-changes check doesn't false-positive right after saving.
-        titleInput.value = titleForEditor(title);
-        updateSavedSnapshot();
+        if (titleInput.value === editorTitle) {
+          titleInput.value = titleForEditor(title);
+        }
+        updateSavedSnapshot({ title: titleForEditor(title), content });
         if (saveBtn) saveBtn.textContent = 'Saved';
         setTimeout(() => {
           if (saveBtn && !isSaving) saveBtn.textContent = 'Save';
         }, 1500);
+        return true;
       } catch (err) {
         const msg = window.DropLockAPI?.describeError
           ? window.DropLockAPI.describeError(err, 'Could not save this note.')
@@ -778,9 +838,10 @@
 		} else if (err && err.status === 409) {
 		  if (saveBtn) saveBtn.textContent = 'Conflict';
 		  window.DropLockAPI?.showToast?.('This note changed in another tab. Reload before saving again.', 'error');
-		} else {
+        } else {
           if (saveBtn) saveBtn.textContent = 'Save failed';
         }
+        return false;
       } finally {
         isSaving = false;
         if (saveBtn) {
@@ -801,13 +862,7 @@
       }
     });
 
-	let autosaveTimer;
-	function scheduleAutosave() {
-		clearTimeout(autosaveTimer);
-		autosaveTimer = setTimeout(() => { if (hasUnsavedChanges()) saveNote(); }, 1200);
-	}
-	titleInput.addEventListener('input', scheduleAutosave);
-	editor.addEventListener('input', scheduleAutosave);
+	setInterval(() => { if (currentNote && hasUnsavedChanges()) saveNote(); }, 60000);
 
     // ── Delete ───────────────────────────────────────────
     if (deleteBtn) {
@@ -841,6 +896,7 @@
             localStorage.setItem(CACHE_KEY, JSON.stringify(cached));
           } catch (_) {}
 
+          bypassUnloadGuard = true;
           window.location.href = `locker.html?name=${encodeURIComponent(lockerName)}`;
         } catch (err) {
           const msg = window.DropLockAPI?.describeError
@@ -856,12 +912,15 @@
 
     // ── Reload ───────────────────────────────────────────
     if (reloadBtn) {
-      reloadBtn.addEventListener('click', () => window.location.reload());
+      reloadBtn.addEventListener('click', () => requestNavigation(() => {
+        bypassUnloadGuard = true;
+        window.location.reload();
+      }));
     }
 
     // ── New note ─────────────────────────────────────────
     if (newNoteBtn) {
-      newNoteBtn.addEventListener('click', async () => {
+      newNoteBtn.addEventListener('click', () => requestNavigation(async () => {
         if (newNoteBtn.disabled) return;
         newNoteBtn.disabled = true;
         const origHtml = newNoteBtn.innerHTML;
@@ -888,9 +947,10 @@
           // Server unreachable — the new note page will load it from cache.
         }
 
+        bypassUnloadGuard = true;
         window.location.href = `note.html?name=${encodeURIComponent(lockerName)}&noteId=${encodeURIComponent(newId)}`;
         newNoteBtn.innerHTML = origHtml;
-      });
+      }));
     }
 
     // ── Boot ─────────────────────────────────────────────

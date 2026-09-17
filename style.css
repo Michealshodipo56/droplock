@@ -1985,6 +1985,51 @@ body.light-mode .lk-footer { border-top-color: rgba(0,0,0,0.08); }
   box-sizing: border-box;
   overflow: hidden;
 }
+.note-leave-overlay[hidden] { display: none; }
+.note-leave-dialog {
+  max-width: 420px;
+  gap: 12px;
+  padding: 30px;
+}
+.note-leave-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: rgba(88,166,255,0.12);
+  color: var(--blue);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  font-size: 1.2rem;
+  margin-bottom: 4px;
+}
+.note-leave-status {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  text-align: center;
+  line-height: 1.4;
+}
+.note-leave-status:empty { display: none; }
+.note-leave-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 8px;
+}
+.note-leave-actions .lk-btn-primary,
+.note-leave-actions .lk-btn-secondary { width: 100%; justify-content: center; }
+.note-leave-cancel {
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 9px;
+  cursor: pointer;
+}
+.note-leave-cancel:hover { color: var(--text); }
 .note-pg-topbar {
   display: flex; align-items: center; gap: 12px;
   margin-bottom: 10px; flex-shrink: 0;

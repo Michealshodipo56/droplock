@@ -18,7 +18,7 @@ DropLock gives users a simple way to keep private notes and files in named locke
 | Capability | Description |
 |------------|-------------|
 | **Private lockers** | Create or open a locker with a name and password. Each locker is an isolated vault for notes and files. |
-| **Note editor** | Write and format notes in a dedicated editor with per-note file attachments. |
+| **Note editor** | Write and format notes in a dedicated editor with per-note file attachments. Unsaved edits autosave once per minute; Save and Ctrl+S save immediately. |
 | **File vault** | Upload, download, and manage encrypted files inside a locker. |
 | **Secure transfer** | Send files directly between devices or via short-lived share codes. |
 | **Account recovery** | Optional recovery email for password reset when access is lost. |
@@ -63,6 +63,8 @@ droplock/
 ├── recovery.html
 ├── app.js              # Shared UI logic (theme, transfers, modals, tour)
 ├── config.js           # API base URL and locker session helpers
+├── note-content.js     # Safe recovery of previously escaped note formatting
+├── purify.min.js       # Locally bundled DOMPurify for offline-safe note rendering
 ├── style.css           # Design system and component styles
 ├── robots.txt
 ├── sitemap.xml

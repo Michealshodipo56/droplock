@@ -8,7 +8,7 @@
   <meta property="og:description" content="Access your DropLock locker to store private notes, manage files, and keep sensitive data inside a secure session.">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
-	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-IyGR6TRIHUlcR/la/OYouFhCfp1Xi7jwyqBx0WV5cQo=' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: https://images.unsplash.com; connect-src 'self' https://droplock-backend-vesm.onrender.com https://droplock-backend-26ez.onrender.com http://localhost:8080;">
+	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vRbK2ZhY0epKvhSxyxXcGcKfTtPPdQaC2BRx0P0sT5M='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: https://images.unsplash.com; connect-src 'self' https://droplock-backend-vesm.onrender.com https://droplock-backend-26ez.onrender.com http://localhost:8080;">
   <title>DropLock - Secure Vault</title>
   <link rel="icon" type="image/png" href="images/droplock-icon.png">
   <link rel="stylesheet" href="style.css">
@@ -17,7 +17,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <script src="config.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.2.7/purify.min.js" integrity="sha512-78KH17QLT5e55GJqP76vutp1D2iAoy06WcYBXB6iBCsmO6wWzx0Qdg8EDpm8mKXv68BcvHOyeeP4wxAL==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="purify.min.js"></script>
+  <script src="note-content.js"></script>
 </head>
 <body class="lk-body lk-locker-page lk-auth-pending">
 
@@ -236,12 +237,11 @@
 
   <script src="app.js"></script>
   <script>
-	// Safe text-only fallback when the sanitizer cannot load.
-  if (typeof DOMPurify === 'undefined') {
-	window.DOMPurify = { sanitize: function(s) { const d = document.createElement('div'); d.textContent = String(s || ''); return d.innerHTML; } };
-	console.warn('DOMPurify failed to load — rich text is disabled for safety.');
-  }
   (async function initLockerPage() {
+    if (typeof DOMPurify === 'undefined' || !window.DropLockNoteContent) {
+      document.body.textContent = 'Locker unavailable: safe note formatting could not load. Please reload.';
+      return;
+    }
     const API_BASE = window.__DROPLOCK_API_BASE_URL || 'https://droplock-backend-vesm.onrender.com';
     const params  = new URLSearchParams(window.location.search);
     const lockerName = (params.get('name') || '').trim();
@@ -375,7 +375,7 @@
     // ── Note cards ──────────────────────────────────────────
     function notePreview(content) {
       const div = document.createElement('div');
-      div.innerHTML = DOMPurify.sanitize(content || '');
+      div.innerHTML = window.DropLockNoteContent.recoverEscapedRichText(content);
       const text = (div.textContent || div.innerText || '').trim();
       return text.length > 120 ? text.slice(0, 120) + '…' : text;
     }
