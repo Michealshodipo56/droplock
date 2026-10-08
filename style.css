@@ -3194,7 +3194,7 @@ body.light-mode .bg-watermark {
   width: 100%;
   background: var(--blue);
   transform-origin: left;
-  animation: ct-expiry 300s linear forwards;
+  animation: ct-expiry 60s linear forwards;
 }
 
 @keyframes ct-expiry {

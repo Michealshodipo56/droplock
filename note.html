@@ -8,7 +8,7 @@
   <meta property="og:description" content="Securely edit and save files in your DropLock note.">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
-	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-15iFPTScupSKYjqnE2mQpLcyyNi+fUB2gIzJ4CDJ0DQ='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: https://images.unsplash.com; connect-src 'self' https://droplock-backend-vesm.onrender.com https://droplock-backend-26ez.onrender.com http://localhost:8080;">
+	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-TSDrL/kSOz6bwUBWl+im5rWBcYfAap4wif7qTZViyzo='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: https://images.unsplash.com; connect-src 'self' https://droplock-backend-vesm.onrender.com https://droplock-backend-26ez.onrender.com http://localhost:8080;">
   <link rel="icon" type="image/png" href="images/droplock-icon.png">
   <link rel="stylesheet" href="style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -233,7 +233,7 @@
       return h;
     }
 
-    function apiUrl(path) { return `${API_BASE}${path}`; }
+    function apiUrl(path) { return `${window.DropLockAPI?.currentApiBase?.() || window.__DROPLOCK_API_BASE_URL || API_BASE}${path}`; }
 
     async function lockerFetch(path, opts = {}) {
       if (window.DropLockAPI?.lockerFetch) {
@@ -636,8 +636,8 @@
 
     async function uploadFiles(fileArr) {
       if (!fileArr.length || !dropzone) return;
-	  const oversized = fileArr.find(file => file.size > 1024 * 1024 * 1024);
-	  if (oversized) { window.DropLockAPI?.showToast?.(`"${oversized.name}" exceeds the 1 GB limit.`, 'error'); return; }
+		  const oversized = fileArr.find(file => file.size > 500 * 1024 * 1024);
+		  if (oversized) { window.DropLockAPI?.showToast?.(`"${oversized.name}" exceeds the 500 MB locker limit.`, 'error'); return; }
       setDropzoneUploading(true, 'Uploading 0%…');
 
       const form = new FormData();
@@ -763,19 +763,21 @@
           const cached = loadLockerCache();
           const cachedNote = cached?.notes?.find(n => n.id === noteId);
           if (cachedNote) {
-            currentNote = { id: cachedNote.id, title: cachedNote.title || '', content: cachedNote.content || '' };
+            currentNote = { id: cachedNote.id, title: cachedNote.title || '', content: cachedNote.content || '', updatedAt: cachedNote.updatedAt || '' };
             titleInput.value = titleForEditor(currentNote.title);
             currentNote.content = window.DropLockNoteContent.recoverEscapedRichText(currentNote.content);
             editor.innerHTML = currentNote.content;
             updateLockerCache(currentNote, undefined);
             // Persist it now so it actually exists on the server going forward.
-            try {
-			  await lockerFetchJSON('/api/locker/notes', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ name: lockerName, noteId, title: currentNote.title, content: currentNote.content }),
-              });
-            } catch (_) { /* will retry on next save */ }
+              try {
+				  const created = await lockerFetchJSON('/api/locker/notes', {
+	                method: 'POST',
+	                headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ name: lockerName, noteId, title: currentNote.title, content: currentNote.content }),
+	              });
+				  if (created.note?.updatedAt) currentNote.updatedAt = created.note.updatedAt;
+				  updateLockerCache(currentNote, undefined);
+	            } catch (_) { /* will retry on next save */ }
             return;
           }
           window.location.href = `locker.html?name=${encodeURIComponent(lockerName)}`;
@@ -791,7 +793,7 @@
         const cached = loadLockerCache();
         const cn = cached?.notes?.find(n => n.id === noteId);
         if (cn) {
-          currentNote = { id: cn.id, title: cn.title || '', content: cn.content || '' };
+          currentNote = { id: cn.id, title: cn.title || '', content: cn.content || '', updatedAt: cn.updatedAt || '' };
           titleInput.value = titleForEditor(currentNote.title);
           currentNote.content = window.DropLockNoteContent.recoverEscapedRichText(currentNote.content);
           editor.innerHTML = currentNote.content;
@@ -985,9 +987,19 @@
             headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({ name: lockerName, noteId: newId, title: 'New Note', content: '' }),
           });
-        } catch (_) {
-          // Server unreachable — the new note page will load it from cache.
-        }
+		} catch (err) {
+		  try {
+			const cached = loadLockerCache();
+			if (cached) {
+			  cached.notes = (cached.notes || []).filter(n => n.id !== newId);
+			  localStorage.setItem(CACHE_KEY, JSON.stringify(cached));
+			}
+		  } catch (_) {}
+		  newNoteBtn.disabled = false;
+		  newNoteBtn.innerHTML = origHtml;
+		  window.DropLockAPI?.showToast?.(window.DropLockAPI.describeError(err, 'Could not create the note. Please try again.'), 'error');
+		  return;
+		}
 
         bypassUnloadGuard = true;
         window.location.href = `note.html?name=${encodeURIComponent(lockerName)}&noteId=${encodeURIComponent(newId)}`;

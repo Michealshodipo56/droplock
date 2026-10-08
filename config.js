@@ -71,7 +71,39 @@
   }
 
   function isRetryableStatus(status) {
-    return status === 502 || status === 503 || status === 504 || status === 429;
+	return status === 502 || status === 503 || status === 504;
+  }
+
+  function mayFailOver(url, options) {
+	var method = String((options && options.method) || 'GET').toUpperCase();
+	if (method === 'GET' || method === 'HEAD') return true;
+	if (options && options.body instanceof FormData) return false;
+	try {
+	  var pathname = new URL(url).pathname;
+	  return [
+		'/api/locker/check', '/api/locker/open',
+		'/api/presence/register', '/api/presence/heartbeat', '/api/presence/offline'
+	  ].includes(pathname);
+	} catch (_) {
+	  return false;
+	}
+  }
+
+  async function fetchWithTimeout(url, options, timeoutMs) {
+	var controller = new AbortController();
+	var sourceSignal = options && options.signal;
+	var relayAbort = function () { controller.abort(); };
+	if (sourceSignal) {
+	  if (sourceSignal.aborted) controller.abort();
+	  else sourceSignal.addEventListener('abort', relayAbort, { once: true });
+	}
+	var timer = setTimeout(function () { controller.abort(); }, timeoutMs);
+	try {
+	  return await fetch(url, Object.assign({}, options, { signal: controller.signal }));
+	} finally {
+	  clearTimeout(timer);
+	  if (sourceSignal) sourceSignal.removeEventListener('abort', relayAbort);
+	}
   }
 
   function getAlternativeUrl(url) {
@@ -120,7 +152,7 @@
         if (json.message) return String(json.message);
         if (json.error) return String(json.error);
         if (json.reason === 'too_many_attempts') {
-          return 'Too many failed attempts. Use Recover Account to reset access.';
+		  return 'Too many failed attempts. Wait 15 minutes or use Recover Account.';
         }
       }
     } catch (_) {}
@@ -233,12 +265,21 @@
   async function fetchWithRetry(url, options, retries) {
     var maxRetries = typeof retries === 'number' ? retries : 2;
     var lastError;
+	var requestUrl = url;
+	var alternate = mayFailOver(url, options) ? getAlternativeUrl(url) : '';
+	var switched = false;
 
     for (var attempt = 0; attempt <= maxRetries; attempt++) {
       try {
-        var res = await fetch(url, options);
+		var res = await fetchWithTimeout(requestUrl, options, 25000);
 		var method = String((options && options.method) || 'GET').toUpperCase();
-		if (method === 'GET' && isRetryableStatus(res.status)) {
+		if ((method === 'GET' || method === 'HEAD') && isRetryableStatus(res.status)) {
+		  if (alternate && !switched) {
+			requestUrl = alternate;
+			switched = true;
+			switchActiveApi(requestUrl);
+			continue;
+		  }
           if (attempt < maxRetries) {
             await sleep(1200 * (attempt + 1));
             continue;
@@ -247,6 +288,12 @@
         return res;
       } catch (err) {
         lastError = err;
+		if (alternate && !switched && !(options && options.signal && options.signal.aborted)) {
+		  requestUrl = alternate;
+		  switched = true;
+		  switchActiveApi(requestUrl);
+		  continue;
+		}
         if (attempt < maxRetries) {
           await sleep(1200 * (attempt + 1));
           continue;

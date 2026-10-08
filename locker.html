@@ -8,7 +8,7 @@
   <meta property="og:description" content="Access your DropLock locker to store private notes, manage files, and keep sensitive data inside a secure session.">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
-	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vRbK2ZhY0epKvhSxyxXcGcKfTtPPdQaC2BRx0P0sT5M='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: https://images.unsplash.com; connect-src 'self' https://droplock-backend-vesm.onrender.com https://droplock-backend-26ez.onrender.com http://localhost:8080;">
+	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Aqrx32QMt8soSb8cZccxiKw3QewxfvA5MK1vCEzScsA='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: https://images.unsplash.com; connect-src 'self' https://droplock-backend-vesm.onrender.com https://droplock-backend-26ez.onrender.com http://localhost:8080;">
   <title>DropLock - Secure Vault</title>
   <link rel="icon" type="image/png" href="images/droplock-icon.png">
   <link rel="stylesheet" href="style.css">
@@ -225,7 +225,7 @@
       <div class="lk-upgrade-plan">
         <div class="lk-upgrade-plan-row"><span>Current plan</span><strong>Free</strong></div>
         <div class="lk-upgrade-plan-row"><span>Total storage</span><strong>10 GB</strong></div>
-        <div class="lk-upgrade-plan-row"><span>Per note</span><strong>1 GB</strong></div>
+        <div class="lk-upgrade-plan-row"><span>Per locker</span><strong>500 MB</strong></div>
         <div class="lk-upgrade-plan-row"><span>Transfers</span><strong>Included in 10 GB</strong></div>
       </div>
       <div class="lk-modal-actions">
@@ -304,7 +304,7 @@
     }
 
     // ── Helpers ─────────────────────────────────────────────
-    function apiUrl(path) { return `${API_BASE}${path}`; }
+    function apiUrl(path) { return `${window.DropLockAPI?.currentApiBase?.() || window.__DROPLOCK_API_BASE_URL || API_BASE}${path}`; }
 
     async function fetchJSON(path, options = {}) {
       if (window.DropLockAPI?.lockerFetch) {
@@ -424,6 +424,7 @@
 
     if (addNoteBtn) {
       addNoteBtn.addEventListener('click', async () => {
+		const originalAddNoteHtml = addNoteBtn.innerHTML;
         addNoteBtn.disabled = true;
         addNoteBtn.textContent = '…';
 
@@ -442,8 +443,18 @@
 			body: JSON.stringify({ name: lockerName, noteId: newId, title: 'New Note', content: '' }),
           });
           if (!res.ok) throw new Error('HTTP ' + res.status);
-        } catch (_) {
-          // Server unreachable — note.html will load from cache
+        } catch (err) {
+		  notes = notes.filter(note => note.id !== newId);
+		  activeNoteId = notes[0]?.id || '';
+		  saveCache();
+		  renderNoteCards();
+		  addNoteBtn.disabled = false;
+		  addNoteBtn.innerHTML = originalAddNoteHtml;
+		  const msg = window.DropLockAPI?.describeError
+			? window.DropLockAPI.describeError(err, 'Could not create the note. Please try again.')
+			: 'Could not create the note. Please try again.';
+		  window.DropLockAPI?.showToast?.(msg, 'error');
+		  return;
         }
 
         window.location.href = noteUrl(newId);
@@ -607,8 +618,8 @@
     // ── File upload ──────────────────────────────────────────
     async function uploadFiles(fileArr) {
       if (!fileArr.length) return;
-	  const oversized = fileArr.find(file => file.size > 1024 * 1024 * 1024);
-	  if (oversized) { window.DropLockAPI?.showToast?.(`"${oversized.name}" exceeds the 1 GB limit.`, 'error'); return; }
+	  const oversized = fileArr.find(file => file.size > 500 * 1024 * 1024);
+	  if (oversized) { window.DropLockAPI?.showToast?.(`"${oversized.name}" exceeds the 500 MB locker limit.`, 'error'); return; }
       const note = notes.find(n => n.id === activeNoteId) || notes[0];
       if (!note) {
         alert('Create a note first before uploading files. Files are attached to notes.');
