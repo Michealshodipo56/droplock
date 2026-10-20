@@ -857,7 +857,7 @@ if (myDeviceNameEls.length) {
   });
 }
 
-const API_BASE_URL = window.__DROPLOCK_API_BASE_URL || 'https://droplock-backend-vesm.onrender.com';
+const API_BASE_URL = window.__DROPLOCK_API_BASE_URL || 'https://droplock-api.145-241-223-113.nip.io';
 const SESSION_ID_STORAGE_KEY = 'droplock.sessionId';
 
 function generateSessionId() {
