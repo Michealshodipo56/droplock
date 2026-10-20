@@ -1,8 +1,8 @@
 (function () {
   'use strict';
 
-  var PRODUCTION_API = 'https://droplock-backend-vesm.onrender.com';
-  var FALLBACK_API = 'https://droplock-backend-26ez.onrender.com';
+  var PRODUCTION_API = 'https://droplock-api.145-241-223-113.nip.io';
+  var FALLBACK_API = 'https://droplock-backend-vesm.onrender.com';
   var LOCAL_API = 'http://localhost:8080';
 
   function isLocalBackendServer() {
