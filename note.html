@@ -459,7 +459,7 @@
         if (updatedNote) {
           const idx = cached.notes.findIndex(n => n.id === noteId);
           if (idx >= 0) cached.notes[idx] = updatedNote;
-          else cached.notes.push(updatedNote);
+          else cached.notes.unshift(updatedNote);
         }
         if (updatedFiles !== undefined) {
           const otherFiles = (cached.files || []).filter(f => f.noteId !== noteId && !hiddenFileIds.has(f.id));
@@ -835,6 +835,42 @@
       document.execCommand('insertText', false, text);
     });
 
+    // ── Unsaved-draft protection (survives session expiry) ─
+    const DRAFT_KEY = `droplock.noteDraft:${lockerName}:${noteId}`;
+    let redirectingToAuth = false;
+
+    function storeDraft(title, content) {
+      try {
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({ title, content, savedAt: Date.now() }));
+      } catch (_) {}
+    }
+
+    function loadDraft() {
+      try {
+        const raw = localStorage.getItem(DRAFT_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (_) { return null; }
+    }
+
+    function clearDraft() {
+      try { localStorage.removeItem(DRAFT_KEY); } catch (_) {}
+    }
+
+    function sendToUnlock() {
+      if (redirectingToAuth) return;
+      redirectingToAuth = true;
+      bypassUnloadGuard = true;
+      const returnPath = `note.html?name=${encodeURIComponent(lockerName)}&noteId=${encodeURIComponent(noteId)}`;
+      window.DropLockAPI?.showToast?.('Your session expired. Enter your password to continue — your note will be restored.', 'error');
+      setTimeout(() => {
+        if (window.DropLockAPI?.redirectToLockerAuth) {
+          window.DropLockAPI.redirectToLockerAuth(lockerName, returnPath);
+        } else {
+          window.location.replace(`index.html?locker=${encodeURIComponent(lockerName)}&return=${encodeURIComponent(returnPath)}`);
+        }
+      }, 900);
+    }
+
     // ── Save ─────────────────────────────────────────────
     let isSaving = false;
 
@@ -866,19 +902,25 @@
           titleInput.value = titleForEditor(title);
         }
         updateSavedSnapshot({ title: titleForEditor(title), content });
+        clearDraft();
         if (saveBtn) saveBtn.textContent = 'Saved';
         setTimeout(() => {
           if (saveBtn && !isSaving) saveBtn.textContent = 'Save';
         }, 1500);
         return true;
       } catch (err) {
+        if (err && (err.status === 401 || err.status === 403)) {
+          // Keep what the user typed, then send them to the password screen.
+          storeDraft(editorTitle, content);
+          if (saveBtn) saveBtn.textContent = 'Unlocking…';
+          sendToUnlock();
+          return false;
+        }
         const msg = window.DropLockAPI?.describeError
           ? window.DropLockAPI.describeError(err, 'Could not save this note.')
           : (err.message || 'Save failed');
         if (window.DropLockAPI?.showToast) window.DropLockAPI.showToast(msg, 'error');
-		if (err && err.status === 401) {
-          if (saveBtn) saveBtn.textContent = 'Session expired';
-		} else if (err && err.status === 409) {
+		if (err && err.status === 409) {
 		  if (saveBtn) saveBtn.textContent = 'Conflict';
 		  window.DropLockAPI?.showToast?.('This note changed in another tab. Reload before saving again.', 'error');
         } else {
@@ -973,7 +1015,8 @@
         try {
           const cached = loadLockerCache() || { notes: [], files: [], deletedFileIds: [], deletedNoteIds: [] };
           cached.notes = (cached.notes || []).filter(n => n.id !== newId);
-          cached.notes.push({ id: newId, title: '', content: '' });
+          const now = new Date().toISOString();
+          cached.notes.unshift({ id: newId, title: '', content: '', createdAt: now, updatedAt: now });
           cached.deletedNoteIds = (cached.deletedNoteIds || []).filter(id => id !== newId);
           cached.activeNoteId = newId;
           cached.updatedAt = Date.now();
@@ -1027,7 +1070,28 @@
       return;
     }
     updateSavedSnapshot();
+
+    // Restore anything that was typed but not saved when the session expired.
+    let restoredDraft = false;
+    const draft = loadDraft();
+    if (draft && typeof draft.content === 'string') {
+      const safeDraft = DOMPurify.sanitize(draft.content);
+      const draftTitle = draft.title || '';
+      if (draftTitle !== savedSnapshot.title || safeDraft !== savedSnapshot.content) {
+        titleInput.value = draftTitle;
+        editor.innerHTML = safeDraft;
+        restoredDraft = true;
+      } else {
+        clearDraft();
+      }
+    }
+
     revealNotePage();
+
+    if (restoredDraft) {
+      window.DropLockAPI?.showToast?.('Restored your unsaved changes. Saving now…', 'success');
+      saveNote();
+    }
   })();
   </script>
 </body>
