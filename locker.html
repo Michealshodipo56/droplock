@@ -399,6 +399,20 @@
       return word || 'New Note';
     }
 
+    function noteRecencyMs(note) {
+      const raw = note?.updatedAt || note?.createdAt || 0;
+      const ms = typeof raw === 'number' ? raw : Date.parse(raw);
+      return Number.isFinite(ms) ? ms : 0;
+    }
+
+    function sortNotesNewestFirst(list) {
+      return [...list].sort((a, b) => {
+        const diff = noteRecencyMs(b) - noteRecencyMs(a);
+        if (diff) return diff;
+        return String(b.id || '').localeCompare(String(a.id || ''));
+      });
+    }
+
     function renderNoteCards() {
       if (!notesList) return;
       notesList.innerHTML = '';
@@ -406,6 +420,7 @@
         notesList.innerHTML = `<p class="lk-notes-empty">No notes yet. Hit + to create one.</p>`;
         return;
       }
+      notes = sortNotesNewestFirst(notes);
       notes.forEach(note => {
         const card = document.createElement('div');
         card.className = 'lk-note-card';
@@ -428,8 +443,9 @@
         addNoteBtn.textContent = '…';
 
         const newId = generateId();
-        const newNote = { id: newId, title: '', content: '' };
-        notes.push(newNote);
+        const now = new Date().toISOString();
+        const newNote = { id: newId, title: '', content: '', createdAt: now, updatedAt: now };
+        notes.unshift(newNote);
         activeNoteId = newId;
         saveCache();
 
@@ -696,13 +712,24 @@
       const serverNotes = rawServerNotes
         .filter(n => !hiddenIds.has(n.id))
         .map(n => ({
-          id: n.id, title: n.title || 'untitled', content: n.content || ''
+          id: n.id,
+          title: n.title || 'untitled',
+          content: n.content || '',
+          createdAt: n.createdAt || '',
+          updatedAt: n.updatedAt || n.createdAt || '',
         }));
 
       // Preserve any local notes not yet confirmed by the server (e.g. just created)
       const serverIds = new Set(serverNotes.map(n => n.id));
-      const localOnlyNotes = notes.filter(n => !serverIds.has(n.id) && !hiddenIds.has(n.id));
-      notes = [...serverNotes, ...localOnlyNotes];
+      const nowIso = new Date().toISOString();
+      const localOnlyNotes = notes
+        .filter(n => !serverIds.has(n.id) && !hiddenIds.has(n.id))
+        .map(n => ({
+          ...n,
+          createdAt: n.createdAt || nowIso,
+          updatedAt: n.updatedAt || n.createdAt || nowIso,
+        }));
+      notes = sortNotesNewestFirst([...localOnlyNotes, ...serverNotes]);
 
       if (!notes.length) notes = [{ id: generateId(), title: '', content: '' }];
       if (!activeNoteId || !notes.some(n => n.id === activeNoteId)) activeNoteId = notes[0].id;
