@@ -8,7 +8,7 @@
   <meta property="og:description" content="Securely edit and save files in your DropLock note.">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
-	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-KSoY/aG4FybNBUVKzVOJLiUYnLJiiwVFoWLPAJXLZto='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: https://images.unsplash.com; connect-src 'self' https://droplock-api.145-241-223-113.nip.io https://droplock-backend-vesm.onrender.com https://droplock-backend-26ez.onrender.com http://localhost:8080;">
+	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-aeJBCakvWx/KK+khe8Bd2Yo86qylVKH6/5UTfZtgvwE='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: https://images.unsplash.com; connect-src 'self' https://droplock-api.145-241-223-113.nip.io https://droplock-backend-vesm.onrender.com https://droplock-backend-26ez.onrender.com http://localhost:8080;">
   <link rel="icon" type="image/png" href="images/droplock-icon.png">
   <link rel="stylesheet" href="style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -18,6 +18,7 @@
   <script src="config.js"></script>
   <script src="purify.min.js"></script>
   <script src="note-content.js"></script>
+    <script src="note-save.js"></script>
 </head>
 <body class="lk-body note-page note-pg-loading">
 
@@ -764,6 +765,7 @@
           if (cachedNote) {
             currentNote = { id: cachedNote.id, title: cachedNote.title || '', content: cachedNote.content || '', updatedAt: cachedNote.updatedAt || '' };
             titleInput.value = titleForEditor(currentNote.title);
+            currentNote.serverContent = currentNote.content;
             currentNote.content = window.DropLockNoteContent.recoverEscapedRichText(currentNote.content);
             editor.innerHTML = currentNote.content;
             updateLockerCache(currentNote, undefined);
@@ -892,13 +894,13 @@
         saveBtn.disabled = true;
       }
       try {
-		const saved = await lockerFetchJSON('/api/locker/notes', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-		  body: JSON.stringify({ name: lockerName, noteId: noteId, title, content, expectedUpdatedAt: currentNote.updatedAt || '' }),
-		});
+		const saved = await window.DropLockNoteSave.save({
+          fetchJSON: lockerFetchJSON, name: lockerName, noteId, title, content,
+          baseline: { ...currentNote, content: currentNote.serverContent ?? currentNote.content }
+        });
         currentNote.title = title;
 		currentNote.content = content;
+        currentNote.serverContent = content;
 		if (saved.note?.updatedAt) currentNote.updatedAt = saved.note.updatedAt;
         // Keep the title field in sync with the resolved/auto-derived title so
         // the unsaved-changes check doesn't false-positive right after saving.
