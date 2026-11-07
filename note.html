@@ -845,6 +845,9 @@
       } catch (_) {}
     }
 
+    editor.addEventListener('input', () => storeDraft(titleInput.value, DOMPurify.sanitize(editor.innerHTML)));
+    titleInput.addEventListener('input', () => storeDraft(titleInput.value, DOMPurify.sanitize(editor.innerHTML)));
+
     function loadDraft() {
       try {
         const raw = localStorage.getItem(DRAFT_KEY);
@@ -879,6 +882,7 @@
       const content = DOMPurify.sanitize(editor.innerHTML);
       const editorTitle = titleInput.value;
       const title = resolveSavedTitle(editorTitle, content);
+      storeDraft(editorTitle, content);
       updateLockerCache({ ...currentNote, title, content }, noteFiles);
 
       isSaving = true;
@@ -902,7 +906,7 @@
           titleInput.value = titleForEditor(title);
         }
         updateSavedSnapshot({ title: titleForEditor(title), content });
-        clearDraft();
+        if (!hasUnsavedChanges()) clearDraft();
         if (saveBtn) saveBtn.textContent = 'Saved';
         setTimeout(() => {
           if (saveBtn && !isSaving) saveBtn.textContent = 'Save';
@@ -919,10 +923,10 @@
         const msg = window.DropLockAPI?.describeError
           ? window.DropLockAPI.describeError(err, 'Could not save this note.')
           : (err.message || 'Save failed');
-        if (window.DropLockAPI?.showToast) window.DropLockAPI.showToast(msg, 'error');
+        if (err?.status !== 409 && window.DropLockAPI?.showToast) window.DropLockAPI.showToast(msg, 'error');
 		if (err && err.status === 409) {
 		  if (saveBtn) saveBtn.textContent = 'Conflict';
-		  window.DropLockAPI?.showToast?.('This note changed in another tab. Reload before saving again.', 'error');
+		  window.DropLockAPI?.showToast?.('This note changed in another tab. Your draft is kept on this device. Reload to review it before saving again.', 'error');
         } else {
           if (saveBtn) saveBtn.textContent = 'Save failed';
         }
@@ -1082,15 +1086,14 @@
         editor.innerHTML = safeDraft;
         restoredDraft = true;
       } else {
-        clearDraft();
+        if (!hasUnsavedChanges()) clearDraft();
       }
     }
 
     revealNotePage();
 
     if (restoredDraft) {
-      window.DropLockAPI?.showToast?.('Restored your unsaved changes. Saving now…', 'success');
-      saveNote();
+      window.DropLockAPI?.showToast?.('Restored your unsaved changes. Review them, then click Save.', 'success');
     }
   })();
   </script>
