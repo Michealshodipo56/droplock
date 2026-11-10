@@ -142,6 +142,17 @@
     return window.__DROPLOCK_API_BASE_URL || PRODUCTION_API;
   }
 
+  function storageLimitMessage(message) {
+    var text = String(message || '');
+    if (/locker storage limit reached/i.test(text)) {
+      return 'Your locker has reached its 500 MB storage limit. Delete some files or notes to free up space, then try again.';
+    }
+    if (/platform storage limit reached/i.test(text)) {
+      return 'DropLock storage is currently full. Please try again later.';
+    }
+    return '';
+  }
+
   async function messageFromResponse(res) {
     var status = res && res.status;
     var text = '';
@@ -156,6 +167,8 @@
         }
       }
     } catch (_) {}
+    var limitMessage = storageLimitMessage(text);
+    if (limitMessage) return limitMessage;
     if (status === 401 || status === 403) {
       return 'Access denied. Unlock this locker with your password.';
     }
@@ -182,6 +195,8 @@
   function describeError(err, fallback) {
     var fallbackMsg = fallback || 'Something went wrong. Please try again.';
     if (!err) return fallbackMsg;
+    var limitMessage = storageLimitMessage(err.message || err);
+    if (limitMessage) return limitMessage;
     if (err.status && err.message && err.message.indexOf('HTTP ') !== 0) {
       return err.message;
     }
