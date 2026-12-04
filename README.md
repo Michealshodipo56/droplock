@@ -1,15 +1,34 @@
+<div align="center">
+
 # DropLock
 
-**DropLock** is a privacy-first web application for secure note storage and file transfer. Users create password-protected lockers on demand—no accounts, no email sign-up, and no persistent identity tied to their activity.
+**Private notes. Password-protected lockers. Simple file sharing.**
 
+[![Visit DropLock](https://img.shields.io/badge/Live%20application-DropLock-0F766E?style=for-the-badge)](https://droplock.vercel.app)
+![HTML](https://img.shields.io/badge/HTML5-E34F26?style=flat-square&logo=html5&logoColor=white)
+![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
 
-![DropLock preview](og-image.png)
+<img src="og-image.png" alt="DropLock product preview" width="900">
 
-This repository contains the **DropLock frontend**: a static HTML, CSS, and JavaScript client that powers the public web experience.
+</div>
 
-**Live site:** [https://droplock.vercel.app](https://droplock.vercel.app)
+## Overview
 
----
+DropLock is a privacy-oriented web application for storing notes and files in named, password-protected lockers and transferring files between devices. It avoids conventional account registration: the locker name and password are the primary access mechanism.
+
+This repository contains the static HTML, CSS and JavaScript frontend. Storage, authentication and transfer coordination depend on a separate [Go backend](https://github.com/Michealshodipo56/droplock-backend).
+
+## User journey
+
+```mermaid
+flowchart LR
+  A[Create or unlock locker] --> B[Authenticated workspace]
+  B --> C[Notes and attachments]
+  B --> D[File vault]
+  B --> E[Device transfer]
+```
+
+> **Security scope:** password protection is not proof of end-to-end encryption or an independent security audit. Use HTTPS, a strong unique password and a trusted backend. Browser-side caches and session storage are part of the current design; review the privacy implications before storing sensitive information.
 
 ## What DropLock Does
 
