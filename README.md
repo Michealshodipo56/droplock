@@ -8,9 +8,17 @@
 ![HTML](https://img.shields.io/badge/HTML5-E34F26?style=flat-square&logo=html5&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
 
-<img src="og-image.png" alt="DropLock product preview" width="900">
+<a href="https://droplock.vercel.app/"><img src="og-image.png" alt="DropLock project preview" width="900"></a>
 
 </div>
+
+## At a glance
+
+| Explore | What it does |
+| --- | --- |
+| **Lockers** | Keep notes behind a locker password without an account. |
+| **Transfer** | Share a file peer-to-peer or through an expiring code. |
+| **Reopen** | Return to an existing locker from another session and sync saved notes. |
 
 ## Overview
 
